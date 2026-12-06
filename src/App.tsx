@@ -1210,6 +1210,8 @@ export function App() {
         open={tajweedGuideOpen}
         onClose={() => setTajweedGuideOpen(false)}
         uiLang={uiLang}
+        playingAyahKey={playingAyahKey}
+        onPlayExample={handlePlayAyah}
       />
     </div>
   )

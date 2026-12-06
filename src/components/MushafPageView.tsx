@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, type CSSProperties, type ReactNode } from 'react'
+import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Bookmark, Volume2, Play, Pause, X } from 'lucide-react'
 import {
   BISMILLAH_TEXT,
@@ -77,6 +77,7 @@ export function MushafPageView({
 }: MushafPageViewProps) {
   const t = getUiStrings(uiLang)
   const showTranslations = translationLang !== 'off'
+  const [pageTab, setPageTab] = useState<'ayah' | 'translation'>('ayah')
   const [peekVerseKey, setPeekVerseKey] = useState<string | null>(null)
   const touchStartRef = useRef<{ x: number; y: number } | null>(null)
 
@@ -120,7 +121,6 @@ export function MushafPageView({
     }
   }
 
-  const mobileFontSize = Math.max(20, Math.round(arabicSize * 0.92))
   const peekVerse = peekVerseKey
     ? pageData.verses.find((v) => v.verseKey === peekVerseKey) ?? null
     : null
@@ -285,6 +285,37 @@ export function MushafPageView({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {showTranslations && (
+            <div
+              className="flex items-center rounded-xl border border-stone-200/90 dark:border-stone-800 p-0.5 bg-stone-100/80 dark:bg-stone-900/70"
+              role="group"
+              aria-label="Mushaf view toggle"
+            >
+              <button
+                type="button"
+                onClick={() => setPageTab('ayah')}
+                className={`px-2.5 h-8 rounded-lg text-xs font-semibold transition-colors ${
+                  pageTab === 'ayah'
+                    ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-xs'
+                    : 'text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
+                }`}
+              >
+                {uiLang === 'en' ? 'Ayah' : 'Ayat'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPageTab('translation')}
+                className={`px-2.5 h-8 rounded-lg text-xs font-semibold transition-colors ${
+                  pageTab === 'translation'
+                    ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-xs'
+                    : 'text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
+                }`}
+              >
+                {uiLang === 'en' ? 'Translation' : 'Terjemahan'}
+              </button>
+            </div>
+          )}
+
           <button
             type="button"
             onClick={onTogglePlayPage}
@@ -325,21 +356,19 @@ export function MushafPageView({
         </div>
       </div>
 
-      {/* Mushaf Page + Side/Bottom Translation Grid */}
-      <div className={showTranslations ? 'grid grid-cols-1 lg:grid-cols-12 gap-6 items-start' : 'max-w-2xl mx-auto'}>
-        {/* Tactile Book-Page Frame */}
-        <section
-          aria-label={`Mushaf ${t.pageLabel(pageData.pageNumber)}`}
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
-          className={`${
-            showTranslations ? 'lg:col-span-7' : ''
-          } mushaf-page-frame rounded-2xl border border-stone-200/90 dark:border-stone-800/90 ring-1 ring-inset ring-stone-200/40 dark:ring-stone-800/40 bg-[#FFFDF8] dark:bg-[#161A17] px-4 py-5 sm:px-7 sm:py-7 shadow-[0_2px_16px_rgba(0,0,0,0.03)]`}
-        >
-          {/* Mobile (< md): Continuous Flowing Mushaf Page */}
+      {/* Centered Mushaf Book-Page or Page Translations */}
+      <div className="max-w-2xl mx-auto">
+        {pageTab === 'ayah' || !showTranslations ? (
+          <section
+            aria-label={`Mushaf ${t.pageLabel(pageData.pageNumber)}`}
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+            className="mushaf-page-frame rounded-2xl border border-stone-200/90 dark:border-stone-800/90 ring-1 ring-inset ring-stone-200/40 dark:ring-stone-800/40 bg-[#FFFDF8] dark:bg-[#161A17] px-4 py-5 sm:px-7 sm:py-7 shadow-[0_2px_16px_rgba(0,0,0,0.03)]"
+          >
+          {/* Unified Flowing Mushaf Page (respects arabicSize slider & natural Quran.com spacing) */}
           <div
             dir="rtl"
-            className={`md:hidden space-y-5 ${tajweedEnabled ? 'tajweed-enabled' : ''}`}
+            className={`space-y-5 ${tajweedEnabled ? 'tajweed-enabled' : ''}`}
           >
             {flowingSections.map((sec, sIdx) => {
               const startingSurah = sec.surahStartId
@@ -352,48 +381,15 @@ export function MushafPageView({
                 <div key={sIdx}>
                   {startingSurah && renderSurahBanner(startingSurah)}
                   <p
-                    style={
-                      {
-                        '--mushaf-fs-mobile': `${mobileFontSize}px`,
-                        '--mushaf-fs-desktop': `${mobileFontSize}px`,
-                      } as CSSProperties
-                    }
-                    className={`mushaf-flow-text font-quran leading-[2.3] text-stone-900 dark:text-stone-100 ${
-                      isFatihah ? 'text-center' : 'text-right min-[380px]:text-justify'
+                    style={{
+                      fontSize: `clamp(${Math.max(20, Math.round(arabicSize * 0.82))}px, 4.5vw, ${arabicSize}px)`,
+                      wordSpacing: '0.04em',
+                    }}
+                    className={`font-quran leading-[2.35] text-stone-900 dark:text-stone-100 ${
+                      isFatihah ? 'text-center' : 'text-right sm:text-justify'
                     }`}
                   >
                     {renderWordGroups(grouped)}
-                  </p>
-                </div>
-              )
-            })}
-          </div>
-
-          {/* Tablet / Desktop (md+): Edge-to-Edge 15-Line Madinah Layout */}
-          <div
-            dir="rtl"
-            className={`hidden md:block space-y-1.5 ${tajweedEnabled ? 'tajweed-enabled' : ''}`}
-          >
-            {pageData.lines.map((line) => {
-              const startingSurah = line.surahStartId
-                ? surahs.find((s) => s.id === line.surahStartId)
-                : undefined
-              const groupedWords = groupWordsByWaqaf(line.words, waqafEnabled, waqafByVerse)
-              const isShortOrIntro = pageData.pageNumber <= 2 || line.words.length < 4
-
-              return (
-                <div key={line.lineNumber}>
-                  {startingSurah && renderSurahBanner(startingSurah)}
-                  <p
-                    className={`mushaf-line-text font-quran leading-[2.15] text-stone-900 dark:text-stone-100 flex items-baseline ${
-                      pageData.pageNumber <= 2
-                        ? 'justify-center gap-x-2 flex-wrap'
-                        : isShortOrIntro
-                          ? 'justify-start gap-x-2 flex-wrap'
-                          : 'justify-between flex-nowrap'
-                    }`}
-                  >
-                    {renderWordGroups(groupedWords)}
                   </p>
                 </div>
               )
@@ -425,12 +421,10 @@ export function MushafPageView({
             </button>
           </div>
         </section>
-
-        {/* Side / Bottom Translations for the Page */}
-        {showTranslations && (
-          <aside
+        ) : (
+          <section
             aria-label={t.pageTranslationsTitle(pageData.pageNumber)}
-            className="lg:col-span-5 rounded-2xl border border-stone-200/80 dark:border-stone-800/80 bg-white/65 dark:bg-[#191C1A]/65 divide-y divide-stone-200/70 dark:divide-stone-800/70 lg:max-h-[calc(100dvh-7rem)] lg:sticky lg:top-20 lg:overflow-y-auto"
+            className="rounded-2xl border border-stone-200/80 dark:border-stone-800/80 bg-white/75 dark:bg-[#191C1A]/75 divide-y divide-stone-200/70 dark:divide-stone-800/70"
           >
             <div className="px-4 py-3 flex items-center justify-between">
               <h2 className="text-xs font-semibold text-stone-600 dark:text-stone-300">
@@ -504,7 +498,32 @@ export function MushafPageView({
                 </div>
               )
             })}
-          </aside>
+
+            {/* Bottom Page Footer */}
+            <div className="px-4 py-4 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                disabled={pageData.pageNumber <= 1}
+                onClick={() => onChangePage(pageData.pageNumber - 1)}
+                className="inline-flex items-center gap-1.5 min-h-[42px] px-3.5 rounded-xl border border-stone-200 dark:border-stone-800 text-xs font-medium text-stone-700 dark:text-stone-200 disabled:opacity-40 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>{t.prevBtn}</span>
+              </button>
+              <span className="text-xs font-semibold text-stone-500 dark:text-stone-400 tabular-nums">
+                {t.pageLabel(pageData.pageNumber)}
+              </span>
+              <button
+                type="button"
+                disabled={pageData.pageNumber >= 604}
+                onClick={() => onChangePage(pageData.pageNumber + 1)}
+                className="inline-flex items-center gap-1.5 min-h-[42px] px-3.5 rounded-xl border border-stone-200 dark:border-stone-800 text-xs font-medium text-stone-700 dark:text-stone-200 disabled:opacity-40 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+              >
+                <span>{t.nextBtn}</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </section>
         )}
       </div>
 
