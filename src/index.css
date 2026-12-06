@@ -1,0 +1,301 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: "KFGQPC Uthmanic Script HAFS";
+  src: url("/fonts/UthmanicHafs.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-quran: "KFGQPC Uthmanic Script HAFS", "Amiri Quran", serif;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #FAF8F5;
+    color: #1A1D1B;
+    overflow-x: clip;
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  .dark body {
+    background-color: #111312;
+    color: #EAECEB;
+  }
+
+  ::selection {
+    background-color: rgba(15, 81, 50, 0.16);
+    color: #0B3D26;
+  }
+
+  .dark ::selection {
+    background-color: rgba(52, 211, 153, 0.24);
+    color: #ECFDF5;
+  }
+
+  :focus-visible {
+    outline: 2px solid #0F5132;
+    outline-offset: 2px;
+  }
+
+  .dark :focus-visible {
+    outline-color: #34D399;
+  }
+}
+
+.font-quran {
+  font-family: var(--font-quran);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.mushaf-flow-text {
+  font-size: var(--mushaf-fs-mobile, 26px);
+}
+
+@media (min-width: 768px) {
+  .mushaf-flow-text {
+    font-size: var(--mushaf-fs-desktop, 26px);
+  }
+}
+
+/* Custom range slider for audio scrubber & font size */
+input[type="range"].haqq-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].haqq-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(120, 113, 108, 0.25);
+}
+
+.dark input[type="range"].haqq-range::-webkit-slider-runnable-track {
+  background: rgba(168, 162, 158, 0.22);
+}
+
+input[type="range"].haqq-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #0F5132;
+  border: 2px solid #FAF8F5;
+  margin-top: -6px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark input[type="range"].haqq-range::-webkit-slider-thumb {
+  background: #34D399;
+  border-color: #191C1A;
+}
+
+input[type="range"].haqq-range:active::-webkit-slider-thumb {
+  transform: scale(1.18);
+}
+
+input[type="range"].haqq-range::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(120, 113, 108, 0.25);
+}
+
+input[type="range"].haqq-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #0F5132;
+  border: 2px solid #FAF8F5;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.dark input[type="range"].haqq-range::-moz-range-thumb {
+  background: #34D399;
+  border-color: #191C1A;
+}
+
+@keyframes sheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-sheet-up {
+  animation: sheetSlideUp 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Expanded 10-Group Tajweed Color Coding (Light & Dark accessible contrast) */
+.tajweed-enabled tajweed.madda_normal {
+  color: #D97706;
+}
+
+.tajweed-enabled tajweed.madda_permissible {
+  color: #EA580C;
+}
+
+.tajweed-enabled tajweed.madda_obligatory {
+  color: #DC2626;
+}
+
+.tajweed-enabled tajweed.madda_necessary {
+  color: #BE185D;
+}
+
+.tajweed-enabled tajweed.ghunnah {
+  color: #059669;
+}
+
+.tajweed-enabled tajweed.ikhafa,
+.tajweed-enabled tajweed.ikhafa_shafawi {
+  color: #0D9488;
+}
+
+.tajweed-enabled tajweed.idgham_ghunnah,
+.tajweed-enabled tajweed.idgham_shafawi {
+  color: #7C3AED;
+}
+
+.tajweed-enabled tajweed.iqlab {
+  color: #0284C7;
+}
+
+.tajweed-enabled tajweed.qalaqah {
+  color: #2563EB;
+}
+
+.tajweed-enabled tajweed.idgham_wo_ghunnah,
+.tajweed-enabled tajweed.idgham_mutajanisayn,
+.tajweed-enabled tajweed.idgham_mutaqaribayn {
+  color: #4F46E5;
+}
+
+.tajweed-enabled tajweed.ham_wasl,
+.tajweed-enabled tajweed.laam_shamsiyah,
+.tajweed-enabled tajweed.slnt {
+  color: #78716C;
+}
+
+.dark .tajweed-enabled tajweed.madda_normal {
+  color: #FBBF24;
+}
+
+.dark .tajweed-enabled tajweed.madda_permissible {
+  color: #FB923C;
+}
+
+.dark .tajweed-enabled tajweed.madda_obligatory {
+  color: #FB7185;
+}
+
+.dark .tajweed-enabled tajweed.madda_necessary {
+  color: #F472B6;
+}
+
+.dark .tajweed-enabled tajweed.ghunnah {
+  color: #34D399;
+}
+
+.dark .tajweed-enabled tajweed.ikhafa,
+.dark .tajweed-enabled tajweed.ikhafa_shafawi {
+  color: #2DD4BF;
+}
+
+.dark .tajweed-enabled tajweed.idgham_ghunnah,
+.dark .tajweed-enabled tajweed.idgham_shafawi {
+  color: #A78BFA;
+}
+
+.dark .tajweed-enabled tajweed.iqlab {
+  color: #38BDF8;
+}
+
+.dark .tajweed-enabled tajweed.qalaqah {
+  color: #60A5FA;
+}
+
+.dark .tajweed-enabled tajweed.idgham_wo_ghunnah,
+.dark .tajweed-enabled tajweed.idgham_mutajanisayn,
+.dark .tajweed-enabled tajweed.idgham_mutaqaribayn {
+  color: #818CF8;
+}
+
+.dark .tajweed-enabled tajweed.ham_wasl,
+.dark .tajweed-enabled tajweed.laam_shamsiyah,
+.dark .tajweed-enabled tajweed.slnt {
+  color: #9CA3AF;
+}
+
+/* Panduan Waqaf & Ibtida' Highlighting */
+.waqaf-repeat {
+  background-color: rgba(16, 185, 129, 0.14);
+  border-radius: 0.3rem;
+  padding-inline: 0.14em;
+  padding-block: 0.04em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.dark .waqaf-repeat {
+  background-color: rgba(16, 185, 129, 0.15);
+}
+
+.waqaf-continue {
+  background-color: rgba(244, 63, 94, 0.13);
+  border-radius: 0.3rem;
+  padding-inline: 0.14em;
+  padding-block: 0.04em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.dark .waqaf-continue {
+  background-color: rgba(244, 63, 94, 0.14);
+}
+
+.quran-end-marker {
+  color: #0F5132;
+  font-size: 0.92em;
+  margin-inline: 0.15em;
+}
+
+.dark .quran-end-marker {
+  color: #34D399;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-sheet-up {
+    animation: none;
+  }
+}
