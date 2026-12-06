@@ -36,13 +36,13 @@ export function BookmarksSheet({
     >
       {bookmarks.length === 0 ? (
         <div className="py-10 px-4 text-center flex flex-col items-center">
-          <div className="w-12 h-12 rounded-2xl bg-stone-200/70 dark:bg-stone-800/80 flex items-center justify-center text-stone-500 dark:text-stone-400 mb-3">
+          <div className="w-12 h-12 rounded-2xl bg-stone-200/70 dark:bg-night-card dark:border dark:border-night-border flex items-center justify-center text-stone-500 dark:text-night-muted mb-3">
             <Bookmark className="w-5 h-5" />
           </div>
-          <p className="text-sm font-medium text-stone-800 dark:text-stone-200">
+          <p className="text-sm font-medium text-stone-800 dark:text-night-ink">
             {t.noBookmarksTitle}
           </p>
-          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1.5 max-w-xs leading-relaxed">
+          <p className="text-xs text-stone-500 dark:text-night-muted mt-1.5 max-w-xs leading-relaxed">
             {t.noBookmarksDesc}
           </p>
         </div>
@@ -51,7 +51,7 @@ export function BookmarksSheet({
           {bookmarks.map((item) => (
             <li
               key={item.verseKey}
-              className="rounded-xl border border-stone-200/90 dark:border-stone-800 bg-white/80 dark:bg-[#1D201E] p-3.5"
+              className="rounded-xl border border-stone-200/90 dark:border-night-border bg-white/80 dark:bg-night-card p-3.5"
             >
               <div className="flex items-center justify-between gap-2 mb-2">
                 <button
@@ -60,7 +60,7 @@ export function BookmarksSheet({
                     onGoToBookmark(item)
                     onClose()
                   }}
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 -ml-1 rounded-lg text-xs font-semibold text-[#0F5132] dark:text-emerald-400 hover:bg-stone-100 dark:hover:bg-stone-800/70 transition-colors tabular-nums"
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 -ml-1 rounded-lg text-xs font-semibold text-[#0F5132] dark:text-jade-soft hover:bg-stone-100 dark:hover:bg-night-hover transition-colors tabular-nums"
                 >
                   <span>
                     {item.surahName} · {item.verseKey}
@@ -72,7 +72,7 @@ export function BookmarksSheet({
                   type="button"
                   onClick={() => onRemoveBookmark(item.verseKey)}
                   aria-label={t.removeBookmarkAyah(item.verseKey)}
-                  className="inline-flex items-center justify-center w-10 h-10 -mr-1.5 rounded-lg text-stone-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-stone-100 dark:hover:bg-stone-800/70 transition-colors"
+                  className="inline-flex items-center justify-center w-10 h-10 -mr-1.5 rounded-lg text-stone-400 dark:text-night-subtle hover:text-red-600 dark:hover:text-rose-400 hover:bg-stone-100 dark:hover:bg-night-hover transition-colors"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -88,12 +88,12 @@ export function BookmarksSheet({
               >
                 <p
                   dir="rtl"
-                  className="font-quran text-xl leading-[2] text-right text-stone-900 dark:text-stone-100 line-clamp-2"
+                  className="font-quran text-xl leading-[2] text-right text-stone-900 dark:text-night-ink line-clamp-2"
                 >
                   {item.arabic}
                 </p>
                 {(uiLang === 'en' ? item.english || item.malay : item.malay || item.english) && (
-                  <p className="mt-1.5 text-xs leading-relaxed text-stone-600 dark:text-stone-400 line-clamp-2">
+                  <p className="mt-1.5 text-xs leading-relaxed text-stone-600 dark:text-night-muted line-clamp-2">
                     {uiLang === 'en' ? item.english || item.malay : item.malay || item.english}
                   </p>
                 )}

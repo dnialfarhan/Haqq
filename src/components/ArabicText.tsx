@@ -50,9 +50,9 @@ export function ArabicText({
                   type="button"
                   onClick={() => onWordClick(verseKey, token.position, token.plainText)}
                   title={t.wordClickTitle}
-                  className={`inline p-0 m-0 border-0 bg-transparent font-inherit text-inherit leading-normal cursor-pointer rounded-sm transition-colors hover:bg-amber-500/15 dark:hover:bg-amber-300/15 ${
+                  className={`inline p-0 m-0 border-0 bg-transparent font-inherit text-inherit leading-normal cursor-pointer rounded-sm transition-colors hover:bg-amber-500/15 dark:hover:bg-gold-accent/15 ${
                     isActive
-                      ? 'bg-amber-400/28 dark:bg-amber-300/22 underline decoration-2 decoration-amber-600 dark:decoration-amber-300 underline-offset-4'
+                      ? 'bg-amber-400/28 dark:bg-gold-accent/22 underline decoration-2 decoration-amber-600 dark:decoration-gold-bright underline-offset-4'
                       : ''
                   }`}
                   dangerouslySetInnerHTML={{ __html: token.html }}

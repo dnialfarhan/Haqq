@@ -48,11 +48,11 @@ export function AudioDock({
   return (
     <>
       {/* Mobile Thumb-First Dock (< md) */}
-      <div className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/90 dark:border-stone-800/90 bg-[#FAF8F5]/95 dark:bg-[#111312]/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]">
+      <div className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/90 dark:border-night-border bg-[#FAF8F5]/95 dark:bg-night-canvas/94 backdrop-blur-md pb-[env(safe-area-inset-bottom)]">
         {showScrubber && (
-          <div className="px-4 pt-2.5 pb-1 border-b border-stone-200/70 dark:border-stone-800/70">
-            <div className="flex items-center justify-between gap-2 text-[11px] text-stone-500 dark:text-stone-400">
-              <span className="truncate font-medium text-stone-700 dark:text-stone-300">
+          <div className="px-4 pt-2.5 pb-1 border-b border-stone-200/70 dark:border-night-divider">
+            <div className="flex items-center justify-between gap-2 text-[11px] text-stone-500 dark:text-night-muted">
+              <span className="truncate font-medium text-stone-700 dark:text-night-body">
                 {surahName} · {currentQari.shortName}
               </span>
               <div className="flex items-center gap-2 shrink-0">
@@ -63,7 +63,7 @@ export function AudioDock({
                   type="button"
                   onClick={onStopAudio}
                   aria-label={t.stopAudioAria}
-                  className="inline-flex items-center justify-center w-9 h-9 -mr-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
+                  className="inline-flex items-center justify-center w-9 h-9 -mr-1 rounded-lg text-stone-400 dark:text-night-subtle hover:text-stone-700 dark:hover:text-night-ink"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -93,8 +93,8 @@ export function AudioDock({
             aria-label={isPlaying ? t.pauseSurah : t.playSurah(currentQari.name)}
             className={`min-h-[44px] px-3.5 rounded-xl flex items-center gap-2 text-xs font-semibold transition-colors shrink-0 ${
               isPlaying
-                ? 'bg-[#0F5132] text-white'
-                : 'bg-stone-200/70 dark:bg-stone-800/80 text-stone-800 dark:text-stone-100 hover:bg-stone-200 dark:hover:bg-stone-800'
+                ? 'bg-[#0F5132] dark:bg-jade-fill dark:hover:bg-jade-fill-hover text-white'
+                : 'bg-stone-200/70 dark:bg-night-card text-stone-800 dark:text-night-ink hover:bg-stone-200 dark:hover:bg-night-hover'
             }`}
           >
             {audioLoading ? (
@@ -111,7 +111,7 @@ export function AudioDock({
 
           {/* Ayat / Mushaf Segmented Switcher */}
           <div
-            className="flex items-center rounded-xl border border-stone-200 dark:border-stone-800 p-0.5 bg-stone-100/80 dark:bg-stone-900/70"
+            className="flex items-center rounded-xl border border-stone-200 dark:border-night-border p-0.5 bg-stone-100/80 dark:bg-night-well"
             role="group"
             aria-label={t.readingModeAria}
           >
@@ -120,8 +120,8 @@ export function AudioDock({
               onClick={() => onChangeViewMode('ayah')}
               className={`min-h-[38px] px-3 rounded-lg text-xs font-medium transition-colors ${
                 viewMode === 'ayah'
-                  ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-xs'
-                  : 'text-stone-500 dark:text-stone-400'
+                  ? 'bg-white dark:bg-night-card text-stone-900 dark:text-night-ink shadow-xs dark:ring-1 dark:ring-white/[0.06]'
+                  : 'text-stone-500 dark:text-night-muted'
               }`}
             >
               {t.ayatMode}
@@ -131,8 +131,8 @@ export function AudioDock({
               onClick={() => onChangeViewMode('mushaf')}
               className={`min-h-[38px] px-3 rounded-lg text-xs font-medium transition-colors ${
                 viewMode === 'mushaf'
-                  ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-xs'
-                  : 'text-stone-500 dark:text-stone-400'
+                  ? 'bg-white dark:bg-night-card text-stone-900 dark:text-night-ink shadow-xs dark:ring-1 dark:ring-white/[0.06]'
+                  : 'text-stone-500 dark:text-night-muted'
               }`}
             >
               {t.mushafMode}
@@ -144,7 +144,7 @@ export function AudioDock({
             type="button"
             onClick={onOpenSettings}
             aria-label={t.readingSettings}
-            className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200 dark:border-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800/70 transition-colors shrink-0"
+            className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200 dark:border-night-border dark:bg-night-surface/70 text-stone-700 dark:text-night-body hover:bg-stone-100 dark:hover:bg-night-hover transition-colors shrink-0"
           >
             <SlidersHorizontal className="w-4 h-4" />
           </button>
@@ -154,13 +154,13 @@ export function AudioDock({
       {/* Desktop Floating Mini-Player when audio active (md+) */}
       {showScrubber && (
         <div className="hidden md:block fixed bottom-5 left-1/2 -translate-x-1/2 z-30 w-full max-w-md px-4">
-          <div className="rounded-2xl border border-stone-200/90 dark:border-stone-800 bg-[#FAF8F5]/95 dark:bg-[#191C1A]/95 backdrop-blur-md shadow-[0_12px_32px_rgba(0,0,0,0.12)] px-4 py-2.5 flex items-center gap-3">
+          <div className="rounded-2xl border border-stone-200/90 dark:border-night-border bg-[#FAF8F5]/95 dark:bg-night-surface/95 backdrop-blur-md shadow-[0_12px_32px_rgba(0,0,0,0.12)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.5)] px-4 py-2.5 flex items-center gap-3">
             <button
               type="button"
               onClick={onToggleAudio}
               disabled={audioLoading}
               aria-label={isPlaying ? t.pauseSurah : t.playSurah(currentQari.name)}
-              className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#0F5132] text-white hover:bg-[#0B3D26] transition-colors shrink-0"
+              className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#0F5132] dark:bg-jade-fill text-white hover:bg-[#0B3D26] dark:hover:bg-jade-fill-hover transition-colors shrink-0"
             >
               {audioLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -173,10 +173,10 @@ export function AudioDock({
 
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-medium text-stone-800 dark:text-stone-200 truncate">
+                <span className="font-medium text-stone-800 dark:text-night-ink truncate">
                   {surahName} · {currentQari.shortName}
                 </span>
-                <span className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums shrink-0">
+                <span className="text-[11px] text-stone-500 dark:text-night-muted tabular-nums shrink-0">
                   {formatTime(currentTime)} / {formatTime(duration)}
                 </span>
               </div>
@@ -198,7 +198,7 @@ export function AudioDock({
               type="button"
               onClick={onStopAudio}
               aria-label={t.closeAudioAria}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/60 dark:hover:bg-stone-800/60 transition-colors shrink-0"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-stone-400 dark:text-night-subtle hover:text-stone-700 dark:hover:text-night-ink hover:bg-stone-200/60 dark:hover:bg-night-hover transition-colors shrink-0"
             >
               <X className="w-4 h-4" />
             </button>

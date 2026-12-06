@@ -41,10 +41,10 @@ export function AyahEndMarker({
           points="20,1.5 24.5,6.5 31.5,6.5 33.5,13.5 38.5,20 33.5,26.5 31.5,33.5 24.5,33.5 20,38.5 15.5,33.5 8.5,33.5 6.5,26.5 1.5,20 6.5,13.5 8.5,6.5 15.5,6.5"
           className={
             isPlaying
-              ? 'fill-[#0F5132]/20 stroke-[#0F5132] dark:fill-emerald-500/25 dark:stroke-emerald-400'
+              ? 'fill-[#0F5132]/20 stroke-[#0F5132] dark:fill-jade-fill/30 dark:stroke-jade'
               : bookmarked
-                ? 'fill-[#0F5132]/14 stroke-[#0F5132] dark:fill-emerald-500/18 dark:stroke-emerald-400'
-                : 'fill-[#F6EFE0] stroke-[#B78B2E] dark:fill-[#1C231F] dark:stroke-[#C59B43]/90'
+                ? 'fill-[#0F5132]/14 stroke-[#0F5132] dark:fill-jade-fill/22 dark:stroke-jade'
+                : 'fill-[#F6EFE0] stroke-[#B78B2E] dark:fill-[#1A221D] dark:stroke-gold-accent/90'
           }
           strokeWidth="1.4"
           strokeLinejoin="round"
@@ -56,8 +56,8 @@ export function AyahEndMarker({
           r="12.5"
           className={
             isPlaying
-              ? 'fill-[#0F5132] stroke-emerald-200 dark:fill-emerald-500 dark:stroke-emerald-950'
-              : 'fill-[#1A2420] stroke-[#B78B2E] dark:fill-[#111613] dark:stroke-[#D4AF37]'
+              ? 'fill-[#0F5132] stroke-emerald-200 dark:fill-jade-fill dark:stroke-jade-soft'
+              : 'fill-[#1A2420] stroke-[#B78B2E] dark:fill-[#101613] dark:stroke-[#D8B663]'
           }
           strokeWidth="1.25"
         />
@@ -66,8 +66,8 @@ export function AyahEndMarker({
         dir="rtl"
         className={`absolute inset-0 flex items-center justify-center font-sans font-semibold leading-none ${
           isPlaying
-            ? 'text-white dark:text-stone-950'
-            : 'text-[#FAF6EC] dark:text-[#F6E9C3]'
+            ? 'text-white dark:text-white'
+            : 'text-[#FAF6EC] dark:text-[#F6ECD2]'
         }`}
         style={{
           fontSize:

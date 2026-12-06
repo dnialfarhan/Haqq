@@ -5,6 +5,7 @@ import {
   type TranslationLang,
   type UiLang,
   type ViewMode,
+  type ReadingTheme,
 } from '../types/quran'
 import { getUiStrings } from '../i18n/translations'
 import { BottomSheet } from './BottomSheet'
@@ -24,6 +25,8 @@ interface SettingsSheetProps {
   onChangeQariId: (qariId: string) => void
   darkMode: boolean
   onChangeDarkMode: (dark: boolean) => void
+  readingTheme: ReadingTheme
+  onChangeReadingTheme: (theme: ReadingTheme) => void
   tajweedEnabled: boolean
   onChangeTajweedEnabled: (enabled: boolean) => void
   waqafEnabled: boolean
@@ -46,6 +49,8 @@ export function SettingsSheet({
   onChangeQariId,
   darkMode,
   onChangeDarkMode,
+  readingTheme,
+  onChangeReadingTheme,
   tajweedEnabled,
   onChangeTajweedEnabled,
   waqafEnabled,
@@ -66,7 +71,7 @@ export function SettingsSheet({
       <div className="space-y-6">
         {/* App Interface Language */}
         <section>
-          <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400 mb-2 flex items-center gap-1.5">
+          <h3 className="text-xs font-semibold text-stone-500 dark:text-night-muted mb-2 flex items-center gap-1.5">
             <Globe className="w-3.5 h-3.5" />
             <span>{t.appLanguage}</span>
           </h3>
@@ -85,14 +90,14 @@ export function SettingsSheet({
                   onClick={() => onChangeUiLang(opt.value)}
                   className={`min-h-[48px] px-3.5 py-2 rounded-xl border text-left transition-colors ${
                     active
-                      ? 'border-[#0F5132] bg-[#0F5132]/10 dark:border-emerald-400 dark:bg-emerald-500/15'
-                      : 'border-stone-200 dark:border-stone-800 bg-white/60 dark:bg-[#1D201E] hover:bg-stone-100 dark:hover:bg-stone-800/70'
+                      ? 'border-[#0F5132] bg-[#0F5132]/10 dark:border-jade/70 dark:bg-jade-fill/20'
+                      : 'border-stone-200 dark:border-night-border bg-white/60 dark:bg-night-card hover:bg-stone-100 dark:hover:bg-night-hover'
                   }`}
                 >
-                  <div className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                  <div className="text-sm font-semibold text-stone-900 dark:text-night-ink">
                     {opt.label}
                   </div>
-                  <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                  <div className="text-[11px] text-stone-500 dark:text-night-muted">
                     {opt.hint}
                   </div>
                 </button>
@@ -103,7 +108,7 @@ export function SettingsSheet({
 
         {/* Reading Mode */}
         <section>
-          <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400 mb-2">
+          <h3 className="text-xs font-semibold text-stone-500 dark:text-night-muted mb-2">
             {t.displayMode}
           </h3>
           <div className="grid grid-cols-2 gap-2">
@@ -121,14 +126,14 @@ export function SettingsSheet({
                   onClick={() => onChangeViewMode(opt.value)}
                   className={`min-h-[52px] px-3.5 py-2.5 rounded-xl border text-left transition-colors ${
                     active
-                      ? 'border-[#0F5132] bg-[#0F5132]/10 dark:border-emerald-400 dark:bg-emerald-500/15'
-                      : 'border-stone-200 dark:border-stone-800 bg-white/60 dark:bg-[#1D201E] hover:bg-stone-100 dark:hover:bg-stone-800/70'
+                      ? 'border-[#0F5132] bg-[#0F5132]/10 dark:border-jade/70 dark:bg-jade-fill/20'
+                      : 'border-stone-200 dark:border-night-border bg-white/60 dark:bg-night-card hover:bg-stone-100 dark:hover:bg-night-hover'
                   }`}
                 >
-                  <div className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                  <div className="text-sm font-semibold text-stone-900 dark:text-night-ink">
                     {opt.label}
                   </div>
-                  <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                  <div className="text-[11px] text-stone-500 dark:text-night-muted mt-0.5">
                     {opt.hint}
                   </div>
                 </button>
@@ -140,20 +145,20 @@ export function SettingsSheet({
         {/* Arabic Font Size with live preview */}
         <section>
           <div className="flex items-center justify-between mb-2">
-            <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+            <h3 className="text-xs font-semibold text-stone-500 dark:text-night-muted">
               {t.arabicFontSize}
             </h3>
-            <span className="text-xs font-medium text-stone-700 dark:text-stone-300 tabular-nums">
+            <span className="text-xs font-medium text-stone-700 dark:text-night-body tabular-nums">
               {arabicSize}px
             </span>
           </div>
 
-          <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-white/80 dark:bg-[#1D201E] p-3.5">
+          <div className="rounded-xl border border-stone-200 dark:border-night-border bg-white/80 dark:bg-night-card p-3.5">
             {tajweedEnabled ? (
               <p
                 dir="rtl"
                 style={{ fontSize: `${Math.min(arabicSize, 36)}px` }}
-                className="font-quran tajweed-enabled text-center leading-[2] text-stone-900 dark:text-stone-100 py-2 overflow-hidden"
+                className="font-quran tajweed-enabled text-center leading-[2] text-stone-900 dark:text-night-ink py-2 overflow-hidden"
                 dangerouslySetInnerHTML={{
                   __html:
                     'بِسْمِ <tajweed class=ham_wasl>ٱ</tajweed>للَّهِ <tajweed class=ham_wasl>ٱ</tajweed><tajweed class=laam_shamsiyah>ل</tajweed>رَّحْمَ<tajweed class=madda_normal>ـٰ</tajweed>نِ <tajweed class=ham_wasl>ٱ</tajweed><tajweed class=laam_shamsiyah>ل</tajweed>رَّح<tajweed class=madda_permissible>ِي</tajweed>مِ',
@@ -163,7 +168,7 @@ export function SettingsSheet({
               <p
                 dir="rtl"
                 style={{ fontSize: `${Math.min(arabicSize, 36)}px` }}
-                className="font-quran text-center leading-[2] text-stone-900 dark:text-stone-100 py-2 overflow-hidden"
+                className="font-quran text-center leading-[2] text-stone-900 dark:text-night-ink py-2 overflow-hidden"
               >
                 {BISMILLAH_TEXT}
               </p>
@@ -175,7 +180,7 @@ export function SettingsSheet({
                 onClick={() => onChangeArabicSize(Math.max(22, arabicSize - 2))}
                 disabled={arabicSize <= 22}
                 aria-label={t.decreaseFontAria}
-                className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 disabled:opacity-40 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors shrink-0"
+                className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200 dark:border-night-border dark:bg-night-surface text-stone-700 dark:text-night-body disabled:opacity-40 hover:bg-stone-100 dark:hover:bg-night-hover transition-colors shrink-0"
               >
                 <Minus className="w-4 h-4" />
               </button>
@@ -198,7 +203,7 @@ export function SettingsSheet({
                 onClick={() => onChangeArabicSize(Math.min(44, arabicSize + 2))}
                 disabled={arabicSize >= 44}
                 aria-label={t.increaseFontAria}
-                className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 disabled:opacity-40 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors shrink-0"
+                className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200 dark:border-night-border dark:bg-night-surface text-stone-700 dark:text-night-body disabled:opacity-40 hover:bg-stone-100 dark:hover:bg-night-hover transition-colors shrink-0"
               >
                 <Plus className="w-4 h-4" />
               </button>
@@ -208,7 +213,7 @@ export function SettingsSheet({
 
         {/* Translation Language */}
         <section>
-          <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400 mb-2">
+          <h3 className="text-xs font-semibold text-stone-500 dark:text-night-muted mb-2">
             {t.translationHeading}
           </h3>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -222,14 +227,14 @@ export function SettingsSheet({
                   onClick={() => onChangeTranslationLang(value)}
                   className={`min-h-[48px] px-3 py-2 rounded-xl border text-left transition-colors ${
                     active
-                      ? 'border-[#0F5132] bg-[#0F5132]/10 dark:border-emerald-400 dark:bg-emerald-500/15'
-                      : 'border-stone-200 dark:border-stone-800 bg-white/60 dark:bg-[#1D201E] hover:bg-stone-100 dark:hover:bg-stone-800/70'
+                      ? 'border-[#0F5132] bg-[#0F5132]/10 dark:border-jade/70 dark:bg-jade-fill/20'
+                      : 'border-stone-200 dark:border-night-border bg-white/60 dark:bg-night-card hover:bg-stone-100 dark:hover:bg-night-hover'
                   }`}
                 >
-                  <div className="text-xs font-semibold text-stone-900 dark:text-stone-100">
+                  <div className="text-xs font-semibold text-stone-900 dark:text-night-ink">
                     {opt.label}
                   </div>
-                  <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                  <div className="text-[11px] text-stone-500 dark:text-night-muted">
                     {opt.desc}
                   </div>
                 </button>
@@ -240,28 +245,28 @@ export function SettingsSheet({
 
         {/* Tajweed & Waqaf Ibtida' + Color Guide button */}
         <section>
-          <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400 mb-2">
+          <h3 className="text-xs font-semibold text-stone-500 dark:text-night-muted mb-2">
             {t.tajweedWaqafHeading}
           </h3>
-          <div className="divide-y divide-stone-200/70 dark:divide-stone-800/70 rounded-xl border border-stone-200 dark:border-stone-800 bg-white/80 dark:bg-[#1D201E] overflow-hidden">
+          <div className="divide-y divide-stone-200/70 dark:divide-night-divider rounded-xl border border-stone-200 dark:border-night-border bg-white/80 dark:bg-night-card overflow-hidden">
             <button
               type="button"
               role="switch"
               aria-checked={tajweedEnabled}
               onClick={() => onChangeTajweedEnabled(!tajweedEnabled)}
-              className="w-full min-h-[54px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-stone-100/70 dark:hover:bg-stone-800/50 transition-colors"
+              className="w-full min-h-[54px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-stone-100/70 dark:hover:bg-night-hover/70 transition-colors"
             >
               <div className="min-w-0">
-                <div className="text-sm font-medium text-stone-900 dark:text-stone-100">
+                <div className="text-sm font-medium text-stone-900 dark:text-night-ink">
                   {t.tajweedToggleTitle}
                 </div>
-                <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                <div className="text-[11px] text-stone-500 dark:text-night-muted">
                   {t.tajweedToggleDesc}
                 </div>
               </div>
               <span
                 className={`inline-flex w-10 h-6 rounded-full p-0.5 transition-colors shrink-0 ${
-                  tajweedEnabled ? 'bg-[#0F5132] dark:bg-emerald-500' : 'bg-stone-300 dark:bg-stone-700'
+                  tajweedEnabled ? 'bg-[#0F5132] dark:bg-jade-fill' : 'bg-stone-300 dark:bg-night-border'
                 }`}
               >
                 <span
@@ -277,19 +282,19 @@ export function SettingsSheet({
               role="switch"
               aria-checked={waqafEnabled}
               onClick={() => onChangeWaqafEnabled(!waqafEnabled)}
-              className="w-full min-h-[54px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-stone-100/70 dark:hover:bg-stone-800/50 transition-colors"
+              className="w-full min-h-[54px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-stone-100/70 dark:hover:bg-night-hover/70 transition-colors"
             >
               <div className="min-w-0">
-                <div className="text-sm font-medium text-stone-900 dark:text-stone-100">
+                <div className="text-sm font-medium text-stone-900 dark:text-night-ink">
                   {t.waqafToggleTitle}
                 </div>
-                <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                <div className="text-[11px] text-stone-500 dark:text-night-muted">
                   {t.waqafToggleDesc}
                 </div>
               </div>
               <span
                 className={`inline-flex w-10 h-6 rounded-full p-0.5 transition-colors shrink-0 ${
-                  waqafEnabled ? 'bg-[#0F5132] dark:bg-emerald-500' : 'bg-stone-300 dark:bg-stone-700'
+                  waqafEnabled ? 'bg-[#0F5132] dark:bg-jade-fill' : 'bg-stone-300 dark:bg-night-border'
                 }`}
               >
                 <span
@@ -306,7 +311,7 @@ export function SettingsSheet({
                 onClose()
                 onOpenTajweedGuide()
               }}
-              className="w-full min-h-[48px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left text-[#0F5132] dark:text-emerald-300 hover:bg-[#0F5132]/8 dark:hover:bg-emerald-500/10 transition-colors"
+              className="w-full min-h-[48px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left text-[#0F5132] dark:text-jade-soft hover:bg-[#0F5132]/8 dark:hover:bg-jade-fill/15 transition-colors"
             >
               <span className="text-xs font-semibold flex items-center gap-2">
                 <BookOpen className="w-4 h-4 shrink-0" />
@@ -319,10 +324,10 @@ export function SettingsSheet({
 
         {/* Qari Selector */}
         <section>
-          <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400 mb-2">
+          <h3 className="text-xs font-semibold text-stone-500 dark:text-night-muted mb-2">
             {t.reciterHeading}
           </h3>
-          <div className="divide-y divide-stone-200/70 dark:divide-stone-800/70 rounded-xl border border-stone-200 dark:border-stone-800 bg-white/80 dark:bg-[#1D201E] overflow-hidden">
+          <div className="divide-y divide-stone-200/70 dark:divide-night-divider rounded-xl border border-stone-200 dark:border-night-border bg-white/80 dark:bg-night-card overflow-hidden">
             {QARIS.map((q) => {
               const active = q.id === selectedQariId
               return (
@@ -332,20 +337,20 @@ export function SettingsSheet({
                   onClick={() => onChangeQariId(q.id)}
                   className={`w-full min-h-[48px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors ${
                     active
-                      ? 'bg-[#0F5132]/8 dark:bg-emerald-500/12'
-                      : 'hover:bg-stone-100/80 dark:hover:bg-stone-800/60'
+                      ? 'bg-[#0F5132]/8 dark:bg-jade-fill/20'
+                      : 'hover:bg-stone-100/80 dark:hover:bg-night-hover/70'
                   }`}
                 >
                   <div className="min-w-0">
-                    <div className="text-sm font-medium text-stone-900 dark:text-stone-100 truncate">
+                    <div className="text-sm font-medium text-stone-900 dark:text-night-ink truncate">
                       {q.name}
                     </div>
-                    <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                    <div className="text-[11px] text-stone-500 dark:text-night-muted">
                       {q.label}
                     </div>
                   </div>
                   {active && (
-                    <Check className="w-4 h-4 text-[#0F5132] dark:text-emerald-400 shrink-0" />
+                    <Check className="w-4 h-4 text-[#0F5132] dark:text-jade shrink-0" />
                   )}
                 </button>
               )
@@ -355,7 +360,7 @@ export function SettingsSheet({
 
         {/* Theme */}
         <section>
-          <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400 mb-2">
+          <h3 className="text-xs font-semibold text-stone-500 dark:text-night-muted mb-2">
             {t.themeHeading}
           </h3>
           <div className="grid grid-cols-2 gap-2">
@@ -365,7 +370,7 @@ export function SettingsSheet({
               className={`min-h-[48px] px-3.5 py-2 rounded-xl border flex items-center gap-2.5 transition-colors ${
                 !darkMode
                   ? 'border-[#0F5132] bg-[#0F5132]/10 text-[#0F5132]'
-                  : 'border-stone-200 dark:border-stone-800 bg-white/60 dark:bg-[#1D201E] text-stone-700 dark:text-stone-300'
+                  : 'border-stone-200 dark:border-night-border bg-white/60 dark:bg-night-card text-stone-700 dark:text-night-body hover:dark:bg-night-hover'
               }`}
             >
               <Sun className="w-4 h-4 shrink-0" />
@@ -376,13 +381,57 @@ export function SettingsSheet({
               onClick={() => onChangeDarkMode(true)}
               className={`min-h-[48px] px-3.5 py-2 rounded-xl border flex items-center gap-2.5 transition-colors ${
                 darkMode
-                  ? 'border-emerald-400 bg-emerald-500/15 text-emerald-300'
-                  : 'border-stone-200 dark:border-stone-800 bg-white/60 dark:bg-[#1D201E] text-stone-700 dark:text-stone-300'
+                  ? 'border-jade/70 bg-jade-fill/20 text-jade-soft'
+                  : 'border-stone-200 dark:border-night-border bg-white/60 dark:bg-night-card text-stone-700 dark:text-night-body'
               }`}
             >
               <Moon className="w-4 h-4 shrink-0" />
               <span className="text-sm font-medium">{t.themeDark}</span>
             </button>
+          </div>
+        </section>
+
+        {/* Reading Surface Theme */}
+        <section>
+          <h3 className="text-xs font-semibold text-stone-500 dark:text-night-muted mb-2">
+            {uiLang === 'ms' ? 'Gaya Paparan' : 'Reading Style'}
+          </h3>
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                {
+                  value: 'vanilla',
+                  label: 'Vanilla',
+                  desc: uiLang === 'ms' ? 'Bersih & minimal' : 'Clean & minimal',
+                },
+                {
+                  value: 'mushaf',
+                  label: uiLang === 'ms' ? 'Kertas Mushaf' : 'Mushaf Paper',
+                  desc: uiLang === 'ms' ? 'Tekstur kertas & bingkai' : 'Paper & Quranic border',
+                },
+              ] as const
+            ).map((opt) => {
+              const active = readingTheme === opt.value
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => onChangeReadingTheme(opt.value)}
+                  className={`min-h-[54px] px-3.5 py-2 rounded-xl border text-left transition-colors ${
+                    active
+                      ? 'border-[#0F5132] bg-[#0F5132]/10 dark:border-jade/70 dark:bg-jade-fill/20'
+                      : 'border-stone-200 dark:border-night-border bg-white/60 dark:bg-night-card hover:bg-stone-100 dark:hover:bg-night-hover'
+                  }`}
+                >
+                  <div className="text-sm font-medium text-stone-900 dark:text-night-ink">
+                    {opt.label}
+                  </div>
+                  <div className="text-[11px] text-stone-500 dark:text-night-muted">
+                    {opt.desc}
+                  </div>
+                </button>
+              )
+            })}
           </div>
         </section>
       </div>

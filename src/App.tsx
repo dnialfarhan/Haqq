@@ -71,6 +71,7 @@ export function App() {
   const [currentPageNumber, setCurrentPageNumber] = useState<number>(initialPrefs.lastPageNumber)
   const [tajweedEnabled, setTajweedEnabled] = useState<boolean>(initialPrefs.tajweedEnabled)
   const [waqafEnabled, setWaqafEnabled] = useState<boolean>(initialPrefs.waqafEnabled)
+  const [readingTheme, setReadingTheme] = useState(initialPrefs.readingTheme)
 
   const t = useMemo(() => getUiStrings(uiLang), [uiLang])
 
@@ -117,7 +118,7 @@ export function App() {
     document.documentElement.classList.toggle('dark', darkMode)
     const themeMeta = document.querySelector('meta[name="theme-color"]')
     if (themeMeta) {
-      themeMeta.setAttribute('content', darkMode ? '#111312' : '#FAF8F5')
+      themeMeta.setAttribute('content', darkMode ? '#0D110F' : '#FAF8F5')
     }
   }, [darkMode])
 
@@ -140,6 +141,7 @@ export function App() {
       lastPageNumber: currentPageNumber,
       tajweedEnabled,
       waqafEnabled,
+      readingTheme,
     })
   }, [
     uiLang,
@@ -152,6 +154,7 @@ export function App() {
     currentPageNumber,
     tajweedEnabled,
     waqafEnabled,
+    readingTheme,
   ])
 
   // Persist bookmarks
@@ -591,14 +594,14 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#1A1D1B] dark:bg-[#111312] dark:text-[#EAECEB]">
+    <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#1A1D1B] dark:bg-night-canvas dark:text-night-ink">
       {/* Top Navigation */}
-      <header className="sticky top-0 z-20 pt-[env(safe-area-inset-top)] border-b border-stone-200/80 dark:border-stone-800/80 bg-[#FAF8F5]/92 dark:bg-[#111312]/92 backdrop-blur-md">
+      <header className="sticky top-0 z-20 pt-[env(safe-area-inset-top)] border-b border-stone-200/80 dark:border-night-border/90 bg-[#FAF8F5]/92 dark:bg-night-canvas/90 backdrop-blur-md">
         <div className="max-w-4xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
           {/* Left: Brand + Surah/Page Picker Trigger */}
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <span
-              className="inline-flex shrink-0 items-center justify-center w-8 h-8 rounded-lg bg-[#0F5132] text-[#FAF8F5] text-sm font-semibold tracking-tight select-none"
+              className="inline-flex shrink-0 items-center justify-center w-8 h-8 rounded-lg bg-[#0F5132] dark:bg-jade-fill text-[#FAF8F5] dark:text-night-ink dark:ring-1 dark:ring-jade/30 text-sm font-semibold tracking-tight select-none"
               aria-hidden="true"
             >
               ح
@@ -612,14 +615,14 @@ export function App() {
                   ? t.selectSurahOrPageAria(currentPageNumber)
                   : t.selectSurahAria(currentSurahId, currentSurah?.nameSimple ?? 'Al-Fatihah')
               }
-              className="min-h-[44px] px-2.5 -ml-1 rounded-xl flex items-center gap-1.5 min-w-0 max-w-full hover:bg-stone-200/60 dark:hover:bg-stone-800/60 active:bg-stone-200 dark:active:bg-stone-800 transition-colors text-left"
+              className="min-h-[44px] px-2.5 -ml-1 rounded-xl flex items-center gap-1.5 min-w-0 max-w-full hover:bg-stone-200/60 dark:hover:bg-night-hover active:bg-stone-200 dark:active:bg-night-card transition-colors text-left"
             >
-              <span className="text-sm font-semibold tracking-tight text-stone-900 dark:text-stone-100 truncate tabular-nums">
+              <span className="text-sm font-semibold tracking-tight text-stone-900 dark:text-night-ink truncate tabular-nums">
                 {viewMode === 'mushaf'
                   ? t.pageLabelShort(currentPageNumber)
                   : `${currentSurahId}. ${currentSurah?.nameSimple ?? 'Al-Fatihah'}`}
               </span>
-              <ChevronDown className="w-4 h-4 text-stone-400 shrink-0" />
+              <ChevronDown className="w-4 h-4 text-stone-400 dark:text-night-subtle shrink-0" />
             </button>
           </div>
 
@@ -627,7 +630,7 @@ export function App() {
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             {/* Desktop Ayat / Mushaf toggle */}
             <div
-              className="hidden md:flex items-center rounded-xl border border-stone-200 dark:border-stone-800 p-0.5 bg-stone-100/70 dark:bg-stone-900/60"
+              className="hidden md:flex items-center rounded-xl border border-stone-200 dark:border-night-border p-0.5 bg-stone-100/70 dark:bg-night-well"
               role="group"
               aria-label={t.readingModeAria}
             >
@@ -635,8 +638,8 @@ export function App() {
                 type="button"
                 onClick={() => handleChangeViewMode('ayah')}
                 className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${viewMode === 'ayah'
-                  ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-xs'
-                  : 'text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
+                  ? 'bg-white dark:bg-night-card text-stone-900 dark:text-night-ink shadow-xs dark:ring-1 dark:ring-white/[0.06]'
+                  : 'text-stone-500 dark:text-night-muted hover:text-stone-800 dark:hover:text-night-ink'
                   }`}
               >
                 {t.ayatMode}
@@ -645,8 +648,8 @@ export function App() {
                 type="button"
                 onClick={() => handleChangeViewMode('mushaf')}
                 className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${viewMode === 'mushaf'
-                  ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-xs'
-                  : 'text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
+                  ? 'bg-white dark:bg-night-card text-stone-900 dark:text-night-ink shadow-xs dark:ring-1 dark:ring-white/[0.06]'
+                  : 'text-stone-500 dark:text-night-muted hover:text-stone-800 dark:hover:text-night-ink'
                   }`}
               >
                 {t.mushafMode}
@@ -660,18 +663,18 @@ export function App() {
               value={translationLang}
               onChange={(e) => setTranslationLang(e.target.value as TranslationLang)}
               aria-label={t.translationAria}
-              className="hidden md:block h-10 text-xs px-2.5 rounded-xl border border-stone-200 dark:border-stone-800 bg-transparent text-stone-700 dark:text-stone-300 focus:outline-none focus:border-[#0F5132] cursor-pointer"
+              className="hidden md:block h-10 text-xs px-2.5 rounded-xl border border-stone-200 dark:border-night-border bg-transparent dark:bg-night-surface/60 text-stone-700 dark:text-night-body focus:outline-none focus:border-[#0F5132] dark:focus:border-jade cursor-pointer"
             >
-              <option value="en" className="bg-[#FAF8F5] dark:bg-[#111312]">
+              <option value="en" className="bg-[#FAF8F5] dark:bg-night-surface">
                 {t.translationOptions.en.selectLabel}
               </option>
-              <option value="ms" className="bg-[#FAF8F5] dark:bg-[#111312]">
+              <option value="ms" className="bg-[#FAF8F5] dark:bg-night-surface">
                 {t.translationOptions.ms.selectLabel}
               </option>
-              <option value="both" className="bg-[#FAF8F5] dark:bg-[#111312]">
+              <option value="both" className="bg-[#FAF8F5] dark:bg-night-surface">
                 {t.translationOptions.both.selectLabel}
               </option>
-              <option value="off" className="bg-[#FAF8F5] dark:bg-[#111312]">
+              <option value="off" className="bg-[#FAF8F5] dark:bg-night-surface">
                 {t.translationOptions.off.selectLabel}
               </option>
             </select>
@@ -684,8 +687,8 @@ export function App() {
               aria-label={isPlaying ? t.pauseSurah : t.playSurah(currentQari.name)}
               title={isPlaying ? t.pauseSurah : t.playSurah(currentQari.name)}
               className={`hidden md:inline-flex items-center justify-center w-10 h-10 rounded-xl border text-xs transition-colors ${isPlaying
-                ? 'border-[#0F5132] bg-[#0F5132] text-white'
-                : 'border-stone-200 dark:border-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60'
+                ? 'border-[#0F5132] bg-[#0F5132] dark:border-jade-fill dark:bg-jade-fill dark:hover:bg-jade-fill-hover text-white'
+                : 'border-stone-200 dark:border-night-border dark:bg-night-surface/60 text-stone-600 dark:text-night-body hover:bg-stone-200/50 dark:hover:bg-night-hover'
                 }`}
             >
               {audioLoading ? (
@@ -703,7 +706,7 @@ export function App() {
               onClick={() => setTajweedGuideOpen(true)}
               aria-label={t.tajweedGuideBtn}
               title={t.tajweedGuideBtn}
-              className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200/90 dark:border-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition-colors"
+              className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200/90 dark:border-night-border dark:bg-night-surface/60 text-stone-600 dark:text-night-body hover:bg-stone-200/50 dark:hover:bg-night-hover transition-colors"
             >
               <BookOpen className="w-4 h-4" />
             </button>
@@ -714,11 +717,11 @@ export function App() {
               onClick={() => setBookmarksSheetOpen(true)}
               aria-label={t.bookmarksAria(bookmarks.length)}
               title={t.bookmarksTitle}
-              className="relative inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200/90 dark:border-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition-colors"
+              className="relative inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200/90 dark:border-night-border dark:bg-night-surface/60 text-stone-600 dark:text-night-body hover:bg-stone-200/50 dark:hover:bg-night-hover transition-colors"
             >
               <Bookmark className="w-4 h-4" />
               {bookmarks.length > 0 && (
-                <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[#0F5132] dark:bg-emerald-500 text-white dark:text-stone-950 text-[10px] font-bold leading-4 text-center tabular-nums">
+                <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[#0F5132] dark:bg-jade-fill text-white text-[10px] font-bold leading-4 text-center tabular-nums">
                   {bookmarks.length > 99 ? '99+' : bookmarks.length}
                 </span>
               )}
@@ -730,7 +733,7 @@ export function App() {
               onClick={() => setUiLang((l) => (l === 'en' ? 'ms' : 'en'))}
               aria-label={t.appLanguage}
               title={t.appLanguage}
-              className="hidden md:inline-flex items-center justify-center h-11 px-2.5 rounded-xl border border-stone-200/90 dark:border-stone-800 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition-colors"
+              className="hidden md:inline-flex items-center justify-center h-11 px-2.5 rounded-xl border border-stone-200/90 dark:border-night-border dark:bg-night-surface/60 text-xs font-semibold text-stone-700 dark:text-night-body hover:bg-stone-200/50 dark:hover:bg-night-hover transition-colors"
             >
               {uiLang === 'en' ? 'EN' : 'BM'}
             </button>
@@ -741,7 +744,7 @@ export function App() {
               onClick={() => setSettingsSheetOpen(true)}
               aria-label={t.readingSettings}
               title={t.readingSettings}
-              className="hidden md:inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200/90 dark:border-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition-colors"
+              className="hidden md:inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200/90 dark:border-night-border dark:bg-night-surface/60 text-stone-600 dark:text-night-body hover:bg-stone-200/50 dark:hover:bg-night-hover transition-colors"
             >
               <SlidersHorizontal className="w-4 h-4" />
             </button>
@@ -752,7 +755,7 @@ export function App() {
               onClick={() => setDarkMode((d) => !d)}
               aria-label={darkMode ? t.switchToLight : t.switchToDark}
               title={darkMode ? t.lightModeTitle : t.darkModeTitle}
-              className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200/90 dark:border-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition-colors"
+              className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200/90 dark:border-night-border dark:bg-night-surface/60 text-stone-600 dark:text-gold-bright hover:bg-stone-200/50 dark:hover:bg-night-hover transition-colors"
             >
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -770,23 +773,23 @@ export function App() {
       >
         {/* Surah Header (Ayat mode only; Mushaf mode renders page/surah header) */}
         {viewMode === 'ayah' && (
-          <section className="text-center pb-7 sm:pb-8 mb-6 sm:mb-8 border-b border-stone-200/80 dark:border-stone-800/80">
+          <section className="text-center pb-7 sm:pb-8 mb-6 sm:mb-8 border-b border-stone-200/80 dark:border-night-divider">
             <h1
               dir="rtl"
-              className="font-quran text-4xl sm:text-5xl text-stone-900 dark:text-stone-100 leading-tight"
+              className="font-quran text-4xl sm:text-5xl text-stone-900 dark:text-night-ink leading-tight"
             >
               {currentSurah?.nameArabic ?? 'الفاتحة'}
             </h1>
-            <p className="mt-2.5 text-base font-medium text-stone-800 dark:text-stone-200">
+            <p className="mt-2.5 text-base font-medium text-stone-800 dark:text-night-body">
               {currentSurah?.nameSimple ?? 'Al-Fatihah'}
-              <span className="mx-1.5 text-stone-400 dark:text-stone-500 font-normal">—</span>
-              <span className="text-stone-600 dark:text-stone-400 font-normal">
+              <span className="mx-1.5 text-stone-400 dark:text-night-subtle font-normal">—</span>
+              <span className="text-stone-600 dark:text-night-muted font-normal">
                 {uiLang === 'en'
                   ? (currentSurah?.nameEnglish ?? 'The Opener')
                   : (currentSurah?.nameMalay ?? 'Pembukaan')}
               </span>
             </p>
-            <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400 tabular-nums">
+            <p className="mt-1.5 text-xs text-stone-500 dark:text-night-subtle tabular-nums">
               {t.surahMetaLine(
                 currentSurahId,
                 currentSurah?.revelationPlace ?? 'Makkiyah',
@@ -846,6 +849,7 @@ export function App() {
                 uiLang={uiLang}
                 tajweedEnabled={tajweedEnabled}
                 waqafEnabled={waqafEnabled}
+                readingTheme={readingTheme}
                 bookmarkedKeys={bookmarkedKeys}
                 activeWordKey={activeWord?.key ?? null}
                 playingAyahKey={playingAyahKey}
@@ -868,11 +872,11 @@ export function App() {
             </>
           ) : (
             <div className="py-16 text-center">
-              <p className="text-sm text-stone-600 dark:text-stone-400">{t.emptyPage}</p>
+              <p className="text-sm text-stone-600 dark:text-night-muted">{t.emptyPage}</p>
               <button
                 type="button"
                 onClick={handleRetryLoad}
-                className="mt-4 inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl border border-stone-200 dark:border-stone-800 text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800/60 transition-colors"
+                className="mt-4 inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl border border-stone-200 dark:border-night-border text-xs font-medium text-stone-700 dark:text-night-body hover:bg-stone-100 dark:hover:bg-night-hover transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>{t.reload}</span>
@@ -881,11 +885,11 @@ export function App() {
           )
         ) : ayahs.length === 0 ? (
           <div className="py-16 text-center">
-            <p className="text-sm text-stone-600 dark:text-stone-400">{t.emptyAyahs}</p>
+            <p className="text-sm text-stone-600 dark:text-night-muted">{t.emptyAyahs}</p>
             <button
               type="button"
               onClick={handleRetryLoad}
-              className="mt-4 inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl border border-stone-200 dark:border-stone-800 text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800/60 transition-colors"
+              className="mt-4 inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl border border-stone-200 dark:border-night-border text-xs font-medium text-stone-700 dark:text-night-body hover:bg-stone-100 dark:hover:bg-night-hover transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>{t.reload}</span>
@@ -896,13 +900,13 @@ export function App() {
             {showBismillah && (
               <p
                 dir="rtl"
-                className="font-quran text-2xl sm:text-3xl text-center text-stone-800 dark:text-stone-200 pb-6 mb-2 border-b border-stone-200/70 dark:border-stone-800/70"
+                className="font-quran text-2xl sm:text-3xl text-center text-stone-800 dark:text-night-ink pb-6 mb-2 border-b border-stone-200/70 dark:border-night-divider"
               >
                 {BISMILLAH_TEXT}
               </p>
             )}
 
-            <div className="divide-y divide-stone-200/70 dark:divide-stone-800/70">
+            <div className="divide-y divide-stone-200/70 dark:divide-night-divider">
               {ayahs.map((ayah) => {
                 const bookmarked = isBookmarked(ayah.verseKey)
                 const copied = copiedKey === ayah.verseKey
@@ -914,7 +918,7 @@ export function App() {
                     className="py-6 sm:py-7 first:pt-2 scroll-mt-20"
                   >
                     <div className="flex items-center justify-between gap-2 mb-3">
-                      <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-medium bg-stone-200/70 dark:bg-stone-800 text-stone-700 dark:text-stone-300 tabular-nums">
+                      <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-medium bg-stone-200/70 dark:bg-night-card dark:border dark:border-night-border text-stone-700 dark:text-night-muted tabular-nums">
                         {ayah.verseKey}
                       </span>
 
@@ -931,8 +935,8 @@ export function App() {
                               : t.listenAyahTooltip(ayah.verseKey, currentQari.shortName)
                           }
                           className={`inline-flex items-center justify-center w-11 h-11 rounded-xl transition-colors ${playingThis
-                            ? 'text-white bg-[#0F5132] dark:bg-emerald-500 dark:text-stone-950'
-                            : 'text-stone-400 hover:text-[#0F5132] dark:hover:text-emerald-400 hover:bg-stone-200/50 dark:hover:bg-stone-800/60'
+                            ? 'text-white bg-[#0F5132] dark:bg-jade-fill'
+                            : 'text-stone-400 dark:text-night-subtle hover:text-[#0F5132] dark:hover:text-jade hover:bg-stone-200/50 dark:hover:bg-night-hover'
                             }`}
                         >
                           <Volume2 className="w-4 h-4" />
@@ -943,10 +947,10 @@ export function App() {
                           onClick={() => handleCopyAyah(ayah)}
                           aria-label={t.copyAyah(ayah.verseKey)}
                           title={t.copyAyahTooltip}
-                          className="inline-flex items-center justify-center w-11 h-11 rounded-xl text-stone-400 hover:text-stone-800 dark:hover:text-stone-100 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition-colors"
+                          className="inline-flex items-center justify-center w-11 h-11 rounded-xl text-stone-400 dark:text-night-subtle hover:text-stone-800 dark:hover:text-night-ink hover:bg-stone-200/50 dark:hover:bg-night-hover transition-colors"
                         >
                           {copied ? (
-                            <Check className="w-4 h-4 text-[#0F5132] dark:text-emerald-400" />
+                            <Check className="w-4 h-4 text-[#0F5132] dark:text-jade" />
                           ) : (
                             <Copy className="w-4 h-4" />
                           )}
@@ -963,8 +967,8 @@ export function App() {
                           aria-pressed={bookmarked}
                           title={bookmarked ? t.bookmarkTooltipRemove : t.bookmarkTooltipAdd}
                           className={`inline-flex items-center justify-center w-11 h-11 rounded-xl transition-colors ${bookmarked
-                            ? 'text-[#0F5132] dark:text-emerald-400 bg-[#0F5132]/10 dark:bg-emerald-500/15'
-                            : 'text-stone-400 hover:text-[#0F5132] dark:hover:text-emerald-400 hover:bg-stone-200/50 dark:hover:bg-stone-800/60'
+                            ? 'text-[#0F5132] dark:text-jade bg-[#0F5132]/10 dark:bg-jade-fill/20'
+                            : 'text-stone-400 dark:text-night-subtle hover:text-[#0F5132] dark:hover:text-jade hover:bg-stone-200/50 dark:hover:bg-night-hover'
                             }`}
                         >
                           <Bookmark className={`w-4 h-4 ${bookmarked ? 'fill-current' : ''}`} />
@@ -975,7 +979,7 @@ export function App() {
                     <p
                       dir="rtl"
                       style={{ fontSize: `${arabicSize}px` }}
-                      className="font-quran leading-[2.3] text-right text-stone-900 dark:text-stone-100"
+                      className="font-quran leading-[2.3] text-right text-stone-900 dark:text-night-ink"
                     >
                       <ArabicText
                         verseKey={ayah.verseKey}
@@ -997,12 +1001,12 @@ export function App() {
                     </p>
 
                     {(translationLang === 'ms' || translationLang === 'both') && ayah.malay && (
-                      <p className="mt-4 text-[15px] leading-relaxed text-stone-700 dark:text-stone-300 max-w-2xl">
+                      <p className="mt-4 text-[15px] leading-relaxed text-stone-700 dark:text-night-body max-w-2xl">
                         {ayah.malay}
                       </p>
                     )}
                     {(translationLang === 'en' || translationLang === 'both') && ayah.english && (
-                      <p className="mt-2 text-[14px] leading-relaxed text-stone-500 dark:text-stone-400 max-w-2xl">
+                      <p className="mt-2 text-[14px] leading-relaxed text-stone-500 dark:text-night-muted max-w-2xl">
                         {ayah.english}
                       </p>
                     )}
@@ -1024,20 +1028,20 @@ export function App() {
         {viewMode === 'ayah' && !loading && ayahs.length > 0 && (
           <nav
             aria-label={t.surahNavAria}
-            className="mt-10 pt-7 border-t border-stone-200/80 dark:border-stone-800/80 grid grid-cols-1 sm:grid-cols-2 gap-3"
+            className="mt-10 pt-7 border-t border-stone-200/80 dark:border-night-divider grid grid-cols-1 sm:grid-cols-2 gap-3"
           >
             {prevSurah ? (
               <button
                 type="button"
                 onClick={() => handleSelectSurah(prevSurah.id)}
-                className="min-h-[60px] px-4 py-3 rounded-xl border border-stone-200/90 dark:border-stone-800 bg-white/60 dark:bg-stone-900/40 hover:bg-white dark:hover:bg-stone-900 flex items-center gap-3 text-left transition-colors"
+                className="min-h-[60px] px-4 py-3 rounded-xl border border-stone-200/90 dark:border-night-border bg-white/60 dark:bg-night-surface hover:bg-white dark:hover:bg-night-card flex items-center gap-3 text-left transition-colors"
               >
-                <ChevronLeft className="w-4 h-4 text-stone-400 shrink-0" />
+                <ChevronLeft className="w-4 h-4 text-stone-400 dark:text-night-subtle shrink-0" />
                 <div className="min-w-0">
-                  <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                  <div className="text-[11px] text-stone-500 dark:text-night-muted">
                     {t.previousSurah}
                   </div>
-                  <div className="text-sm font-semibold text-stone-900 dark:text-stone-100 truncate tabular-nums">
+                  <div className="text-sm font-semibold text-stone-900 dark:text-night-ink truncate tabular-nums">
                     {prevSurah.id}. {prevSurah.nameSimple}
                   </div>
                 </div>
@@ -1050,17 +1054,17 @@ export function App() {
               <button
                 type="button"
                 onClick={() => handleSelectSurah(nextSurah.id)}
-                className="min-h-[60px] px-4 py-3 rounded-xl border border-stone-200/90 dark:border-stone-800 bg-white/60 dark:bg-stone-900/40 hover:bg-white dark:hover:bg-stone-900 flex items-center justify-between gap-3 text-right transition-colors"
+                className="min-h-[60px] px-4 py-3 rounded-xl border border-stone-200/90 dark:border-night-border bg-white/60 dark:bg-night-surface hover:bg-white dark:hover:bg-night-card flex items-center justify-between gap-3 text-right transition-colors"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                  <div className="text-[11px] text-stone-500 dark:text-night-muted">
                     {t.nextSurah}
                   </div>
-                  <div className="text-sm font-semibold text-stone-900 dark:text-stone-100 truncate tabular-nums">
+                  <div className="text-sm font-semibold text-stone-900 dark:text-night-ink truncate tabular-nums">
                     {nextSurah.id}. {nextSurah.nameSimple}
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-stone-400 shrink-0" />
+                <ChevronRight className="w-4 h-4 text-stone-400 dark:text-night-subtle shrink-0" />
               </button>
             )}
           </nav>
@@ -1072,7 +1076,7 @@ export function App() {
         <div
           role="region"
           aria-label={t.wordHelperRegionAria}
-          className={`fixed inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-auto sm:max-w-xl z-25 px-3.5 py-2.5 rounded-2xl border border-[#0F5132]/30 dark:border-emerald-500/35 bg-[#FAF8F5]/96 dark:bg-[#191C1A]/96 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.14)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 animate-sheet-up ${hasAudioSession
+          className={`fixed inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-auto sm:max-w-xl z-25 px-3.5 py-2.5 rounded-2xl border border-[#0F5132]/30 dark:border-jade/35 bg-[#FAF8F5]/96 dark:bg-night-surface/96 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.14)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.48)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 animate-sheet-up ${hasAudioSession
             ? 'bottom-[calc(8.75rem+env(safe-area-inset-bottom))] md:bottom-24'
             : 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-5'
             }`}
@@ -1083,16 +1087,16 @@ export function App() {
                 <>
                   <span
                     dir="rtl"
-                    className="font-quran text-2xl text-stone-900 dark:text-stone-100 leading-none truncate max-w-[180px]"
+                    className="font-quran text-2xl text-stone-900 dark:text-night-ink leading-none truncate max-w-[180px]"
                   >
                     {activeWord.text}
                   </span>
-                  <span className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums shrink-0">
+                  <span className="text-[11px] text-stone-500 dark:text-night-muted tabular-nums shrink-0">
                     {activeWord.verseKey}
                   </span>
                 </>
               ) : (
-                <span className="text-xs font-medium text-stone-700 dark:text-stone-200 tabular-nums">
+                <span className="text-xs font-medium text-stone-700 dark:text-night-body tabular-nums">
                   {t.playingAyahLabel(playingAyahKey ?? '')}
                 </span>
               )}
@@ -1102,7 +1106,7 @@ export function App() {
               type="button"
               onClick={stopSnippetAudio}
               aria-label={t.closeHelperAria}
-              className="sm:hidden inline-flex items-center justify-center w-10 h-10 -mr-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 shrink-0"
+              className="sm:hidden inline-flex items-center justify-center w-10 h-10 -mr-1.5 rounded-xl text-stone-400 dark:text-night-subtle hover:text-stone-700 dark:hover:text-night-ink shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -1115,7 +1119,7 @@ export function App() {
                 onClick={() =>
                   handleWordClick(activeWord.verseKey, activeWord.position, activeWord.text)
                 }
-                className="flex-1 sm:flex-initial min-h-[42px] sm:min-h-[38px] px-3 rounded-xl bg-[#0F5132]/10 dark:bg-emerald-500/15 text-[#0F5132] dark:text-emerald-300 text-xs font-semibold hover:bg-[#0F5132]/20 transition-colors"
+                className="flex-1 sm:flex-initial min-h-[42px] sm:min-h-[38px] px-3 rounded-xl bg-[#0F5132]/10 dark:bg-jade-fill/20 text-[#0F5132] dark:text-jade-soft text-xs font-semibold hover:bg-[#0F5132]/20 dark:hover:bg-jade-fill/30 transition-colors"
               >
                 {t.repeatWord}
               </button>
@@ -1123,7 +1127,7 @@ export function App() {
             <button
               type="button"
               onClick={() => handlePlayAyah(activeWord?.verseKey ?? playingAyahKey ?? '1:1')}
-              className="flex-1 sm:flex-initial min-h-[42px] sm:min-h-[38px] px-3 rounded-xl bg-[#0F5132] text-white text-xs font-semibold hover:bg-[#0B3D26] transition-colors flex items-center justify-center gap-1.5"
+              className="flex-1 sm:flex-initial min-h-[42px] sm:min-h-[38px] px-3 rounded-xl bg-[#0F5132] dark:bg-jade-fill text-white text-xs font-semibold hover:bg-[#0B3D26] dark:hover:bg-jade-fill-hover transition-colors flex items-center justify-center gap-1.5"
             >
               <Volume2 className="w-3.5 h-3.5" />
               <span>
@@ -1136,7 +1140,7 @@ export function App() {
               type="button"
               onClick={stopSnippetAudio}
               aria-label={t.closeHelperAria}
-              className="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 shrink-0"
+              className="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-xl text-stone-400 dark:text-night-subtle hover:text-stone-700 dark:hover:text-night-ink shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -1199,6 +1203,8 @@ export function App() {
         onChangeQariId={handleQariChange}
         darkMode={darkMode}
         onChangeDarkMode={setDarkMode}
+        readingTheme={readingTheme}
+        onChangeReadingTheme={setReadingTheme}
         tajweedEnabled={tajweedEnabled}
         onChangeTajweedEnabled={setTajweedEnabled}
         waqafEnabled={waqafEnabled}

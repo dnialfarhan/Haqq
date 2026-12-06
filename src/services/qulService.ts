@@ -7,7 +7,7 @@ import type {
 } from '../types/quran'
 import { cleanTranslationHtml, normalizeHafsChars, splitTajweedHtmlWords } from '../utils/tajweed'
 
-const CACHE_PREFIX = 'haqq_qul_v4_'
+const CACHE_PREFIX = 'haqq_qul_v5_'
 
 // QUL / Quran.com v4 resource IDs:
 // 39 = Abdullah Muhammad Basmeih (Malay)

@@ -48,24 +48,24 @@ export function BottomSheet({
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 bg-stone-950/45 dark:bg-black/65 backdrop-blur-[2px] transition-opacity"
+        className="fixed inset-0 bg-stone-950/45 dark:bg-black/72 backdrop-blur-[2px] transition-opacity"
       />
 
       {/* Sheet Panel */}
-      <div className="relative z-10 w-full sm:max-w-lg max-h-[86dvh] sm:max-h-[82dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#FAF8F5] dark:bg-[#161917] border border-stone-200/90 dark:border-stone-800 shadow-[0_-8px_30px_rgba(0,0,0,0.12)] sm:shadow-[0_20px_50px_rgba(0,0,0,0.22)] animate-sheet-up pb-[env(safe-area-inset-bottom)]">
+      <div className="relative z-10 w-full sm:max-w-lg max-h-[86dvh] sm:max-h-[82dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#FAF8F5] dark:bg-night-surface border border-stone-200/90 dark:border-night-border shadow-[0_-8px_30px_rgba(0,0,0,0.12)] sm:shadow-[0_20px_50px_rgba(0,0,0,0.22)] dark:shadow-[0_-8px_36px_rgba(0,0,0,0.45)] sm:dark:shadow-[0_24px_60px_rgba(0,0,0,0.55)] animate-sheet-up pb-[env(safe-area-inset-bottom)]">
         {/* Mobile drag handle indicator */}
         <div className="flex justify-center pt-2.5 pb-1 sm:hidden" aria-hidden="true">
-          <span className="w-9 h-1 rounded-full bg-stone-300 dark:bg-stone-700" />
+          <span className="w-9 h-1 rounded-full bg-stone-300 dark:bg-night-border" />
         </div>
 
         {/* Sheet Header */}
-        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 pt-2 pb-3 sm:pt-4 border-b border-stone-200/80 dark:border-stone-800/80 shrink-0">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 pt-2 pb-3 sm:pt-4 border-b border-stone-200/80 dark:border-night-divider shrink-0">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold tracking-tight text-stone-900 dark:text-stone-100 truncate">
+            <h2 className="text-base font-semibold tracking-tight text-stone-900 dark:text-night-ink truncate">
               {title}
             </h2>
             {subtitle && (
-              <p className="text-xs text-stone-500 dark:text-stone-400 truncate mt-0.5">
+              <p className="text-xs text-stone-500 dark:text-night-muted truncate mt-0.5">
                 {subtitle}
               </p>
             )}
@@ -74,7 +74,7 @@ export function BottomSheet({
             type="button"
             onClick={onClose}
             aria-label={closeLabel ?? `Close ${title}`}
-            className="inline-flex items-center justify-center w-11 h-11 -mr-2 rounded-xl text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100 hover:bg-stone-200/60 dark:hover:bg-stone-800/70 transition-colors shrink-0"
+            className="inline-flex items-center justify-center w-11 h-11 -mr-2 rounded-xl text-stone-500 hover:text-stone-900 dark:text-night-muted dark:hover:text-night-ink hover:bg-stone-200/60 dark:hover:bg-night-hover transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
           </button>

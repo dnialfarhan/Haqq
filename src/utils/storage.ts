@@ -19,6 +19,7 @@ export function loadPreferences(): ReaderPreferences {
     lastPageNumber: 1,
     tajweedEnabled: true,
     waqafEnabled: true,
+    readingTheme: 'vanilla',
   }
 
   try {
@@ -56,6 +57,7 @@ export function loadPreferences(): ReaderPreferences {
         typeof parsed.waqafEnabled === 'boolean'
           ? parsed.waqafEnabled
           : defaults.waqafEnabled,
+      readingTheme: parsed.readingTheme === 'mushaf' ? 'mushaf' : 'vanilla',
     }
   } catch {
     return defaults

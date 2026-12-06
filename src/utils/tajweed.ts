@@ -1,28 +1,34 @@
 import { getWaqafSpansForWords, getWaqafTypeAtWord, type WaqafType } from '../data/waqafIbtida'
 
-const COMBINING_ONLY_RE = /^[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]+$/
+const COMBINING_ONLY_RE = /^[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08F0-\u08F3]+$/
 
 /**
  * Normalizes Quranic Arabic characters so they render cleanly with KFGQPC Uthmanic Script HAFS:
  * - U+0672 (ٲ) -> U+0670 (ٰ Dagger Alif)
  * - U+066E (ٮ) -> U+0649 (ى Alif Maqsurah)
- * - U+06DF (۟) -> U+0652 (ْ Sukun/Silent zero, avoids dotted-circle in KFGQPC Hafs)
+ * - U+06DF (۟), U+06EA (۪), U+06EB (۫) -> U+0652 (ْ Sukun/Silent zero, replaces dotted-circle placeholders)
+ * - U+06ED (ۭ) after tanwin (ً ٌ ٍ) -> stripped (Quran.com sequential tanwin marker)
+ * - U+06ED (ۭ) otherwise (e.g. kasrah + small low meem Iqlab) -> U+06E2 (ۢ Small High Meem)
+ * - U+06E3 (ۣ Small Low Seen) -> U+06DC (ۜ Small High Seen)
  */
 export function normalizeHafsChars(text: string): string {
   return text
     .replace(/\u0672/g, '\u0670')
     .replace(/\u066E/g, '\u0649')
-    .replace(/\u06DF/g, '\u0652')
+    .replace(/[\u06DF\u06EA\u06EB]/g, '\u0652')
+    .replace(/([\u064B-\u064D])\u06ED/g, '$1')
+    .replace(/\u06ED/g, '\u06E2')
+    .replace(/\u06E3/g, '\u06DC')
 }
 
 /**
- * Attaches standalone Quranic pause marks (ۖ ۗ ۘ ۙ ۚ ۛ ۜ) to the preceding word and
+ * Attaches standalone Quranic pause & sajdah marks (ۖ ۗ ۘ ۙ ۚ ۛ ۜ ۩) to the preceding word and
  * Rub el Hizb (۞) to the following word using ZWNJ/NBSP so word splitting stays aligned
- * with Quran.com word-by-word audio & tajweed tokens and pause marks never orphan-wrap.
+ * with Quran.com word-by-word audio & tajweed tokens and marks never orphan-wrap.
  */
 export function attachQuranicMarks(text: string): string {
   return text
-    .replace(/\s+([\u06D6-\u06DC])/g, '\u200C$1')
+    .replace(/\s+([\u06D6-\u06DC\u06E9])/g, '\u200C$1')
     .replace(/(\u06DE)\s+/g, '$1\u00A0')
     .trim()
 }
@@ -36,6 +42,12 @@ export function attachQuranicMarks(text: string): string {
  */
 export function normalizeTajweedHtml(rawHtml: string): string {
   let html = attachQuranicMarks(normalizeHafsChars(rawHtml))
+
+  // Repair malformed Quran.com tags missing their opening `<tajweed ...` (e.g. Surah 32:3)
+  html = html.replace(
+    /(<\/tajweed>|[\u0600-\u06FF\s])>([^<>]+)<\/tajweed>/gi,
+    '$1<tajweed class=madda_normal>$2</tajweed>',
+  )
 
   // Merge `<tajweed class=prev>BASE</tajweed><tajweed class=cur>DIACRITICS</tajweed>`
   html = html.replace(
@@ -59,11 +71,19 @@ export function normalizeTajweedHtml(rawHtml: string): string {
     },
   )
 
+  // Move any remaining leading combining marks out of `<tajweed>` so they stay attached to the preceding base letter
+  html = html.replace(
+    /<tajweed\s+class=([^>\s]+)>([\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08F0-\u08F3]+)([^<]*)<\/tajweed>/gi,
+    (_full, cls: string, leadingMarks: string, rest: string) =>
+      rest ? `${leadingMarks}<tajweed class=${cls}>${rest}</tajweed>` : leadingMarks,
+  )
+
   return html
 }
 
 /**
- * Splits an HTML snippet (like `text_uthmani_tajweed`) on whitespace outside of `<...>` tags.
+ * Splits an HTML snippet (like `text_uthmani_tajweed`) on ASCII whitespace while keeping
+ * `\u00A0` (NBSP after ۞) intact and properly balancing `<tajweed>` tags across word boundaries.
  */
 export function splitTajweedHtmlWords(tajweedHtml: string): string[] {
   const cleaned = normalizeTajweedHtml(
@@ -74,28 +94,45 @@ export function splitTajweedHtmlWords(tajweedHtml: string): string[] {
 
   const words: string[] = []
   let current = ''
-  let inTag = false
+  const openTags: string[] = []
+  let i = 0
 
-  for (let i = 0; i < cleaned.length; i++) {
+  while (i < cleaned.length) {
     const ch = cleaned[i]
     if (ch === '<') {
-      inTag = true
-      current += ch
-    } else if (ch === '>') {
-      inTag = false
-      current += ch
-    } else if (!inTag && /\s/.test(ch)) {
-      if (current.length > 0) {
-        words.push(current)
-        current = ''
+      const closeIdx = cleaned.indexOf('>', i)
+      if (closeIdx === -1) {
+        current += cleaned.slice(i)
+        break
       }
+      const tag = cleaned.slice(i, closeIdx + 1)
+      if (/^<tajweed\b/i.test(tag)) {
+        openTags.push(tag)
+      } else if (/^<\/tajweed>/i.test(tag)) {
+        openTags.pop()
+      }
+      current += tag
+      i = closeIdx + 1
+    } else if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r') {
+      if (current.length > 0) {
+        if (openTags.length > 0) {
+          current += '</tajweed>'.repeat(openTags.length)
+        }
+        words.push(normalizeTajweedHtml(current))
+        current = openTags.join('')
+      }
+      i += 1
     } else {
       current += ch
+      i += 1
     }
   }
 
-  if (current.length > 0) {
-    words.push(current)
+  if (current.length > 0 && current !== openTags.join('')) {
+    if (openTags.length > 0) {
+      current += '</tajweed>'.repeat(openTags.length)
+    }
+    words.push(normalizeTajweedHtml(current))
   }
 
   return words
@@ -146,7 +183,7 @@ export function buildAyahSegments(
   waqafEnabled: boolean,
 ): RenderedWordSegment[] {
   const normalizedPlain = attachQuranicMarks(normalizeHafsChars(plainArabic))
-  const plainWords = normalizedPlain.split(/\s+/).filter(Boolean)
+  const plainWords = normalizedPlain.split(/[ \t\r\n]+/).filter(Boolean)
   const tajweedWords = tajweedHtml ? splitTajweedHtmlWords(tajweedHtml) : []
 
   // Only use tajweed word tokens if the word count matches plain words

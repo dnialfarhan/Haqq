@@ -13,6 +13,28 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-quran: "KFGQPC Uthmanic Script HAFS", "Amiri Quran", serif;
+
+  /* Night Sanctuary Dark Mode Surface & Text Palette */
+  --color-night-canvas: #0D110F;
+  --color-night-well: #121714;
+  --color-night-surface: #151B18;
+  --color-night-card: #1B231F;
+  --color-night-hover: #222C27;
+  --color-night-border: #25302A;
+  --color-night-divider: #1F2823;
+
+  --color-night-ink: #F2EFE9;
+  --color-night-body: #DDD9D0;
+  --color-night-muted: #A4ACA6;
+  --color-night-subtle: #7B847D;
+
+  /* Nocturnal Islamic Emerald & Antique Gold Accents */
+  --color-jade: #4EBA87;
+  --color-jade-soft: #6FD1A1;
+  --color-jade-fill: #1C7C4F;
+  --color-jade-fill-hover: #228E5C;
+  --color-gold-accent: #C9A654;
+  --color-gold-bright: #E2BE6B;
 }
 
 @layer base {
@@ -36,8 +58,8 @@
   }
 
   .dark body {
-    background-color: #111312;
-    color: #EAECEB;
+    background-color: #0D110F;
+    color: #F2EFE9;
   }
 
   ::selection {
@@ -46,7 +68,7 @@
   }
 
   .dark ::selection {
-    background-color: rgba(52, 211, 153, 0.24);
+    background-color: rgba(78, 186, 135, 0.24);
     color: #ECFDF5;
   }
 
@@ -56,7 +78,7 @@
   }
 
   .dark :focus-visible {
-    outline-color: #34D399;
+    outline-color: #4EBA87;
   }
 }
 
@@ -93,7 +115,7 @@ input[type="range"].haqq-range::-webkit-slider-runnable-track {
 }
 
 .dark input[type="range"].haqq-range::-webkit-slider-runnable-track {
-  background: rgba(168, 162, 158, 0.22);
+  background: rgba(164, 172, 166, 0.24);
 }
 
 input[type="range"].haqq-range::-webkit-slider-thumb {
@@ -110,8 +132,8 @@ input[type="range"].haqq-range::-webkit-slider-thumb {
 }
 
 .dark input[type="range"].haqq-range::-webkit-slider-thumb {
-  background: #34D399;
-  border-color: #191C1A;
+  background: #4EBA87;
+  border-color: #151B18;
 }
 
 input[type="range"].haqq-range:active::-webkit-slider-thumb {
@@ -124,6 +146,10 @@ input[type="range"].haqq-range::-moz-range-track {
   background: rgba(120, 113, 108, 0.25);
 }
 
+.dark input[type="range"].haqq-range::-moz-range-track {
+  background: rgba(164, 172, 166, 0.24);
+}
+
 input[type="range"].haqq-range::-moz-range-thumb {
   width: 16px;
   height: 16px;
@@ -134,8 +160,8 @@ input[type="range"].haqq-range::-moz-range-thumb {
 }
 
 .dark input[type="range"].haqq-range::-moz-range-thumb {
-  background: #34D399;
-  border-color: #191C1A;
+  background: #4EBA87;
+  border-color: #151B18;
 }
 
 @keyframes sheetSlideUp {
@@ -205,53 +231,53 @@ input[type="range"].haqq-range::-moz-range-thumb {
 }
 
 .dark .tajweed-enabled tajweed.madda_normal {
-  color: #FBBF24;
+  color: #F5BD41;
 }
 
 .dark .tajweed-enabled tajweed.madda_permissible {
-  color: #FB923C;
+  color: #F59342;
 }
 
 .dark .tajweed-enabled tajweed.madda_obligatory {
-  color: #FB7185;
+  color: #F76E7C;
 }
 
 .dark .tajweed-enabled tajweed.madda_necessary {
-  color: #F472B6;
+  color: #E879B9;
 }
 
 .dark .tajweed-enabled tajweed.ghunnah {
-  color: #34D399;
+  color: #4ADE99;
 }
 
 .dark .tajweed-enabled tajweed.ikhafa,
 .dark .tajweed-enabled tajweed.ikhafa_shafawi {
-  color: #2DD4BF;
+  color: #3CD4C0;
 }
 
 .dark .tajweed-enabled tajweed.idgham_ghunnah,
 .dark .tajweed-enabled tajweed.idgham_shafawi {
-  color: #A78BFA;
+  color: #AC94FA;
 }
 
 .dark .tajweed-enabled tajweed.iqlab {
-  color: #38BDF8;
+  color: #4CC3F7;
 }
 
 .dark .tajweed-enabled tajweed.qalaqah {
-  color: #60A5FA;
+  color: #6BA8FA;
 }
 
 .dark .tajweed-enabled tajweed.idgham_wo_ghunnah,
 .dark .tajweed-enabled tajweed.idgham_mutajanisayn,
 .dark .tajweed-enabled tajweed.idgham_mutaqaribayn {
-  color: #818CF8;
+  color: #8B95F8;
 }
 
 .dark .tajweed-enabled tajweed.ham_wasl,
 .dark .tajweed-enabled tajweed.laam_shamsiyah,
 .dark .tajweed-enabled tajweed.slnt {
-  color: #9CA3AF;
+  color: #8B928D;
 }
 
 /* Panduan Waqaf & Ibtida' Highlighting */
@@ -265,7 +291,7 @@ input[type="range"].haqq-range::-moz-range-thumb {
 }
 
 .dark .waqaf-repeat {
-  background-color: rgba(16, 185, 129, 0.15);
+  background-color: rgba(46, 158, 106, 0.19);
 }
 
 .waqaf-continue {
@@ -278,7 +304,7 @@ input[type="range"].haqq-range::-moz-range-thumb {
 }
 
 .dark .waqaf-continue {
-  background-color: rgba(244, 63, 94, 0.14);
+  background-color: rgba(225, 85, 110, 0.18);
 }
 
 .quran-end-marker {
@@ -288,7 +314,7 @@ input[type="range"].haqq-range::-moz-range-thumb {
 }
 
 .dark .quran-end-marker {
-  color: #34D399;
+  color: #4EBA87;
 }
 
 /* Mushaf 15-Line Container-Query Scaling */
@@ -298,6 +324,53 @@ input[type="range"].haqq-range::-moz-range-thumb {
 
 .mushaf-line-text {
   font-size: clamp(14px, 3.65cqi, 26px);
+}
+
+/* Tactile Mushaf Paper Theme */
+.mushaf-paper-card {
+  position: relative;
+  background-color: #F7F2E6;
+  background-image:
+    radial-gradient(ellipse at 50% 45%, rgba(255, 252, 245, 0.7) 0%, rgba(235, 224, 200, 0.35) 100%),
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+  box-shadow:
+    0 1px 3px rgba(60, 45, 20, 0.06),
+    0 10px 28px -8px rgba(60, 45, 20, 0.1),
+    inset 0 0 0 1px rgba(184, 155, 94, 0.25);
+}
+
+.dark .mushaf-paper-card {
+  background-color: #161C18;
+  background-image:
+    radial-gradient(ellipse at 50% 42%, rgba(44, 52, 41, 0.45) 0%, rgba(16, 21, 18, 0.55) 100%),
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.028'/%3E%3C/svg%3E");
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.36),
+    0 16px 36px -10px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1px rgba(201, 166, 84, 0.24);
+}
+
+.mushaf-inner-frame {
+  border-top: 1px solid rgba(184, 155, 94, 0.35);
+  border-bottom: 1px solid rgba(184, 155, 94, 0.35);
+}
+
+.dark .mushaf-inner-frame {
+  border-top-color: rgba(201, 166, 84, 0.28);
+  border-bottom-color: rgba(201, 166, 84, 0.28);
+}
+
+@media (min-width: 768px) {
+  .mushaf-inner-frame {
+    border: 1px solid rgba(184, 155, 94, 0.38);
+    outline: 1px solid rgba(15, 81, 50, 0.16);
+    outline-offset: 4px;
+  }
+
+  .dark .mushaf-inner-frame {
+    border-color: rgba(201, 166, 84, 0.3);
+    outline-color: rgba(78, 186, 135, 0.18);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

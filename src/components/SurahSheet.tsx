@@ -101,14 +101,14 @@ export function SurahSheet({
       closeLabel={t.closeLabel(t.navTitle)}
     >
       {/* Surah / Halaman Tab Switcher */}
-      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-stone-200/70 dark:bg-stone-800/80 mb-4">
+      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-stone-200/70 dark:bg-night-well dark:border dark:border-night-border mb-4">
         <button
           type="button"
           onClick={() => setTab('surah')}
           className={`min-h-[40px] rounded-lg text-xs font-semibold transition-colors ${
             tab === 'surah'
-              ? 'bg-white dark:bg-[#191C1A] text-stone-900 dark:text-stone-100 shadow-xs'
-              : 'text-stone-600 dark:text-stone-400'
+              ? 'bg-white dark:bg-night-card text-stone-900 dark:text-night-ink shadow-xs dark:ring-1 dark:ring-white/[0.06]'
+              : 'text-stone-600 dark:text-night-muted'
           }`}
         >
           {t.tabSurahs}
@@ -121,8 +121,8 @@ export function SurahSheet({
           }}
           className={`min-h-[40px] rounded-lg text-xs font-semibold transition-colors ${
             tab === 'page'
-              ? 'bg-white dark:bg-[#191C1A] text-stone-900 dark:text-stone-100 shadow-xs'
-              : 'text-stone-600 dark:text-stone-400'
+              ? 'bg-white dark:bg-night-card text-stone-900 dark:text-night-ink shadow-xs dark:ring-1 dark:ring-white/[0.06]'
+              : 'text-stone-600 dark:text-night-muted'
           }`}
         >
           {t.tabPages}
@@ -151,18 +151,18 @@ export function SurahSheet({
               onChange={(e) => setPageDraft(e.target.value)}
               placeholder={t.pageInputPlaceholder}
               aria-label={t.pageInputAria}
-              className="flex-1 h-11 px-3.5 rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#111312] text-sm text-stone-900 dark:text-stone-100 tabular-nums focus:outline-none focus:border-[#0F5132] dark:focus:border-emerald-400"
+              className="flex-1 h-11 px-3.5 rounded-xl border border-stone-200 dark:border-night-border bg-white dark:bg-night-canvas text-sm text-stone-900 dark:text-night-ink tabular-nums focus:outline-none focus:border-[#0F5132] dark:focus:border-jade"
             />
             <button
               type="submit"
-              className="h-11 px-4 rounded-xl bg-[#0F5132] text-white text-xs font-semibold hover:bg-[#0B3D26] transition-colors shrink-0"
+              className="h-11 px-4 rounded-xl bg-[#0F5132] dark:bg-jade-fill text-white text-xs font-semibold hover:bg-[#0B3D26] dark:hover:bg-jade-fill-hover transition-colors shrink-0"
             >
               {t.openPageBtn}
             </button>
           </form>
 
           <div>
-            <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400 mb-2">
+            <h3 className="text-xs font-semibold text-stone-500 dark:text-night-muted mb-2">
               {t.featuredPages}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -173,19 +173,19 @@ export function SurahSheet({
                   onClick={() => handleGoToPage(item.page)}
                   className={`min-h-[52px] px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors ${
                     currentPageNumber === item.page
-                      ? 'border-[#0F5132] bg-[#0F5132]/10 dark:border-emerald-400 dark:bg-emerald-500/15'
-                      : 'border-stone-200 dark:border-stone-800 bg-white/70 dark:bg-[#1D201E] hover:bg-stone-100 dark:hover:bg-stone-800/70'
+                      ? 'border-[#0F5132] bg-[#0F5132]/10 dark:border-jade/70 dark:bg-jade-fill/20'
+                      : 'border-stone-200 dark:border-night-border bg-white/70 dark:bg-night-card hover:bg-stone-100 dark:hover:bg-night-hover'
                   }`}
                 >
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-stone-900 dark:text-stone-100 truncate">
+                    <div className="text-xs font-semibold text-stone-900 dark:text-night-ink truncate">
                       {item.label}
                     </div>
-                    <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                    <div className="text-[11px] text-stone-500 dark:text-night-muted">
                       {t.juzLabel(item.juz)}
                     </div>
                   </div>
-                  <span className="text-xs font-semibold text-[#0F5132] dark:text-emerald-400 tabular-nums shrink-0">
+                  <span className="text-xs font-semibold text-[#0F5132] dark:text-jade-soft tabular-nums shrink-0">
                     {t.pageShort(item.page)}
                   </span>
                 </button>
@@ -194,7 +194,7 @@ export function SurahSheet({
           </div>
 
           <div>
-            <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400 mb-2">
+            <h3 className="text-xs font-semibold text-stone-500 dark:text-night-muted mb-2">
               Juz 1–30
             </h3>
             <div className="grid grid-cols-5 sm:grid-cols-6 gap-1.5">
@@ -209,8 +209,8 @@ export function SurahSheet({
                     onClick={() => handleGoToPage(startPage)}
                     className={`h-10 rounded-lg border text-xs font-semibold tabular-nums transition-colors ${
                       isActive
-                        ? 'border-[#0F5132] bg-[#0F5132] text-white'
-                        : 'border-stone-200 dark:border-stone-800 bg-white/70 dark:bg-[#1D201E] text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
+                        ? 'border-[#0F5132] bg-[#0F5132] dark:border-jade-fill dark:bg-jade-fill text-white'
+                        : 'border-stone-200 dark:border-night-border bg-white/70 dark:bg-night-card text-stone-700 dark:text-night-body hover:bg-stone-100 dark:hover:bg-night-hover'
                     }`}
                   >
                     {juzNum}
@@ -225,7 +225,7 @@ export function SurahSheet({
           {/* Search + Filter */}
           <div className="space-y-3 mb-4">
             <div className="relative">
-              <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-stone-400 dark:text-night-subtle absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 id="surah-search-input"
                 name="surahSearch"
@@ -234,14 +234,14 @@ export function SurahSheet({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t.searchPlaceholder}
                 aria-label={t.searchAria}
-                className="w-full h-11 pl-10 pr-10 rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#111312] text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:border-[#0F5132] dark:focus:border-emerald-400"
+                className="w-full h-11 pl-10 pr-10 rounded-xl border border-stone-200 dark:border-night-border bg-white dark:bg-night-canvas text-sm text-stone-900 dark:text-night-ink placeholder:text-stone-400 dark:placeholder:text-night-subtle focus:outline-none focus:border-[#0F5132] dark:focus:border-jade"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
                   aria-label={t.clearSearchAria}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-8 h-8 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-8 h-8 rounded-lg text-stone-400 dark:text-night-subtle hover:text-stone-700 dark:hover:text-night-ink"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -260,8 +260,8 @@ export function SurahSheet({
                     onClick={() => setFilter(place)}
                     className={`min-h-[38px] px-3.5 rounded-lg text-xs font-medium transition-colors ${
                       active
-                        ? 'bg-[#0F5132] text-white'
-                        : 'bg-stone-200/60 dark:bg-stone-800/70 text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-800'
+                        ? 'bg-[#0F5132] dark:bg-jade-fill text-white'
+                        : 'bg-stone-200/60 dark:bg-night-card text-stone-600 dark:text-night-body hover:bg-stone-200 dark:hover:bg-night-hover'
                     }`}
                   >
                     {place === 'all' ? t.filterAll : place}
@@ -273,12 +273,12 @@ export function SurahSheet({
 
           {/* Surah List */}
           {surahs.length === 0 ? (
-            <div className="py-10 text-center text-sm text-stone-500 dark:text-stone-400">
+            <div className="py-10 text-center text-sm text-stone-500 dark:text-night-muted">
               {t.loadingSurahs}
             </div>
           ) : filtered.length === 0 ? (
             <div className="py-10 text-center">
-              <p className="text-sm font-medium text-stone-700 dark:text-stone-300">
+              <p className="text-sm font-medium text-stone-700 dark:text-night-body">
                 {t.noSurahFound(query)}
               </p>
               <button
@@ -287,13 +287,13 @@ export function SurahSheet({
                   setQuery('')
                   setFilter('all')
                 }}
-                className="mt-3 min-h-[44px] px-4 rounded-xl text-xs font-medium text-[#0F5132] dark:text-emerald-400 hover:bg-stone-200/60 dark:hover:bg-stone-800/60 transition-colors"
+                className="mt-3 min-h-[44px] px-4 rounded-xl text-xs font-medium text-[#0F5132] dark:text-jade-soft hover:bg-stone-200/60 dark:hover:bg-night-hover transition-colors"
               >
                 {t.resetSearch}
               </button>
             </div>
           ) : (
-            <ul className="divide-y divide-stone-200/70 dark:divide-stone-800/70 -mx-1">
+            <ul className="divide-y divide-stone-200/70 dark:divide-night-divider -mx-1">
               {filtered.map((s) => {
                 const isActive = s.id === currentSurahId
                 return (
@@ -303,16 +303,16 @@ export function SurahSheet({
                       onClick={() => handleSelect(s.id)}
                       className={`w-full min-h-[60px] px-3 py-2.5 rounded-xl flex items-center justify-between gap-3 text-left transition-colors ${
                         isActive
-                          ? 'bg-[#0F5132]/10 dark:bg-emerald-500/15'
-                          : 'hover:bg-stone-200/50 dark:hover:bg-stone-800/50 active:bg-stone-200/80 dark:active:bg-stone-800'
+                          ? 'bg-[#0F5132]/10 dark:bg-jade-fill/20'
+                          : 'hover:bg-stone-200/50 dark:hover:bg-night-hover active:bg-stone-200/80 dark:active:bg-night-card'
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span
                           className={`inline-flex items-center justify-center w-9 h-9 rounded-lg text-xs font-semibold tabular-nums shrink-0 ${
                             isActive
-                              ? 'bg-[#0F5132] text-white'
-                              : 'bg-stone-200/80 dark:bg-stone-800 text-stone-700 dark:text-stone-300'
+                              ? 'bg-[#0F5132] dark:bg-jade-fill text-white'
+                              : 'bg-stone-200/80 dark:bg-night-card text-stone-700 dark:text-night-body'
                           }`}
                         >
                           {s.id}
@@ -322,17 +322,17 @@ export function SurahSheet({
                             <span
                               className={`text-sm font-semibold truncate ${
                                 isActive
-                                  ? 'text-[#0F5132] dark:text-emerald-300'
-                                  : 'text-stone-900 dark:text-stone-100'
+                                  ? 'text-[#0F5132] dark:text-jade-soft'
+                                  : 'text-stone-900 dark:text-night-ink'
                               }`}
                             >
                               {s.nameSimple}
                             </span>
                             {isActive && (
-                              <Check className="w-3.5 h-3.5 text-[#0F5132] dark:text-emerald-400 shrink-0" />
+                              <Check className="w-3.5 h-3.5 text-[#0F5132] dark:text-jade shrink-0" />
                             )}
                           </div>
-                          <p className="text-xs text-stone-500 dark:text-stone-400 truncate tabular-nums">
+                          <p className="text-xs text-stone-500 dark:text-night-muted truncate tabular-nums">
                             {(uiLang === 'en' ? s.nameEnglish : s.nameMalay) || s.nameMalay} ·{' '}
                             {s.revelationPlace} · {t.ayahCount(s.versesCount)}
                           </p>
@@ -340,7 +340,7 @@ export function SurahSheet({
                       </div>
                       <span
                         dir="rtl"
-                        className="font-quran text-xl text-stone-800 dark:text-stone-200 shrink-0 leading-none"
+                        className="font-quran text-xl text-stone-800 dark:text-night-ink shrink-0 leading-none"
                       >
                         {s.nameArabic}
                       </span>

@@ -52,6 +52,8 @@ export type TranslationLang = 'ms' | 'en' | 'both' | 'off'
 
 export type ViewMode = 'ayah' | 'mushaf'
 
+export type ReadingTheme = 'vanilla' | 'mushaf'
+
 export interface BookmarkItem {
   verseKey: string
   surahId: number
@@ -74,6 +76,7 @@ export interface ReaderPreferences {
   lastPageNumber: number
   tajweedEnabled: boolean
   waqafEnabled: boolean
+  readingTheme: ReadingTheme
 }
 
 export interface QariOption {
