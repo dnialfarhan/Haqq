@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Search, Check, X } from 'lucide-react'
 import type { SurahMeta, UiLang } from '../types/quran'
 import { getUiStrings } from '../i18n/translations'
@@ -10,6 +10,7 @@ interface SurahSheetProps {
   surahs: SurahMeta[]
   currentSurahId: number
   currentPageNumber: number
+  initialTab?: SheetTab
   uiLang: UiLang
   onSelectSurah: (surahId: number) => void
   onSelectPage: (pageNumber: number) => void
@@ -27,22 +28,36 @@ const FEATURED_PAGES = [
   { page: 562, label: 'Al-Mulk', juz: 29 },
 ]
 
+const JUZ_START_PAGES = [
+  1, 22, 42, 62, 82, 102, 121, 142, 162, 182,
+  201, 222, 242, 262, 282, 302, 322, 342, 362, 382,
+  402, 422, 442, 462, 482, 502, 522, 542, 562, 582,
+]
+
 export function SurahSheet({
   open,
   onClose,
   surahs,
   currentSurahId,
   currentPageNumber,
+  initialTab = 'surah',
   uiLang,
   onSelectSurah,
   onSelectPage,
 }: SurahSheetProps) {
   const t = getUiStrings(uiLang)
-  const [tab, setTab] = useState<SheetTab>('surah')
+  const [tab, setTab] = useState<SheetTab>(initialTab)
   const [pageDraft, setPageDraft] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<PlaceFilter>('all')
   const pageInput = pageDraft ?? String(currentPageNumber)
+
+  useEffect(() => {
+    if (open) {
+      setTab(initialTab)
+      setPageDraft(null)
+    }
+  }, [open, initialTab])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -175,6 +190,33 @@ export function SurahSheet({
                   </span>
                 </button>
               ))}
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400 mb-2">
+              Juz 1–30
+            </h3>
+            <div className="grid grid-cols-5 sm:grid-cols-6 gap-1.5">
+              {JUZ_START_PAGES.map((startPage, idx) => {
+                const juzNum = idx + 1
+                const nextStart = JUZ_START_PAGES[idx + 1] ?? 605
+                const isActive = currentPageNumber >= startPage && currentPageNumber < nextStart
+                return (
+                  <button
+                    key={juzNum}
+                    type="button"
+                    onClick={() => handleGoToPage(startPage)}
+                    className={`h-10 rounded-lg border text-xs font-semibold tabular-nums transition-colors ${
+                      isActive
+                        ? 'border-[#0F5132] bg-[#0F5132] text-white'
+                        : 'border-stone-200 dark:border-stone-800 bg-white/70 dark:bg-[#1D201E] text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
+                    }`}
+                  >
+                    {juzNum}
+                  </button>
+                )
+              })}
             </div>
           </div>
         </div>

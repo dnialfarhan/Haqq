@@ -291,6 +291,15 @@ input[type="range"].haqq-range::-moz-range-thumb {
   color: #34D399;
 }
 
+/* Mushaf 15-Line Container-Query Scaling */
+.mushaf-page-frame {
+  container-type: inline-size;
+}
+
+.mushaf-line-text {
+  font-size: clamp(14px, 3.65cqi, 26px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

@@ -247,7 +247,12 @@ export function App() {
     }
   }, [])
 
+  const [isPlayingPage, setIsPlayingPage] = useState(false)
+  const pageQueueRef = useRef<string[]>([])
+
   const stopSnippetAudio = useCallback(() => {
+    pageQueueRef.current = []
+    setIsPlayingPage(false)
     if (snippetAudioRef.current) {
       snippetAudioRef.current.pause()
       snippetAudioRef.current.currentTime = 0
@@ -255,6 +260,87 @@ export function App() {
     setPlayingAyahKey(null)
     setActiveWord(null)
   }, [])
+
+  const playVerseInQueue = useCallback(
+    async (verseKey: string) => {
+      try {
+        setPlayingAyahKey(verseKey)
+        const recitationId =
+          QARIS.find((q) => q.id === selectedQariId)?.recitationId ?? QARIS[0].recitationId
+        const url = await fetchAyahAudioUrl(recitationId, verseKey)
+        if (!url) throw new Error('No ayah audio URL')
+        if (!snippetAudioRef.current) {
+          snippetAudioRef.current = new Audio()
+        }
+        const audio = snippetAudioRef.current
+        audio.onended = () => {
+          if (pageQueueRef.current.length > 0) {
+            const nextKey = pageQueueRef.current.shift()!
+            playVerseInQueue(nextKey)
+          } else {
+            setIsPlayingPage(false)
+            setPlayingAyahKey(null)
+          }
+        }
+        audio.onerror = () => {
+          pageQueueRef.current = []
+          setIsPlayingPage(false)
+          setPlayingAyahKey(null)
+          setAudioError(t.ayahAudioUnavailable(verseKey))
+        }
+        audio.src = url
+        await audio.play()
+      } catch {
+        pageQueueRef.current = []
+        setIsPlayingPage(false)
+        setPlayingAyahKey(null)
+        setAudioError(t.ayahAudioUnavailable(verseKey))
+      }
+    },
+    [selectedQariId, t],
+  )
+
+  const handleTogglePlayPage = useCallback(() => {
+    if (!mushafPage || mushafPage.verses.length === 0) return
+
+    if (isPlayingPage) {
+      stopSnippetAudio()
+      return
+    }
+
+    if (audioRef.current && isPlaying) {
+      audioRef.current.pause()
+      setIsPlaying(false)
+    }
+
+    setAudioError(null)
+    setActiveWord(null)
+    const keys = mushafPage.verses.map((v) => v.verseKey)
+    const first = keys.shift()!
+    pageQueueRef.current = keys
+    setIsPlayingPage(true)
+    playVerseInQueue(first)
+  }, [mushafPage, isPlayingPage, isPlaying, stopSnippetAudio, playVerseInQueue])
+
+  // Keyboard ArrowLeft / ArrowRight page navigation in Mushaf mode
+  useEffect(() => {
+    if (viewMode !== 'mushaf') return
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.key === 'ArrowRight' && currentPageNumber < 604) {
+        stopSnippetAudio()
+        setCurrentPageNumber((p) => Math.min(604, p + 1))
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      } else if (e.key === 'ArrowLeft' && currentPageNumber > 1) {
+        stopSnippetAudio()
+        setCurrentPageNumber((p) => Math.max(1, p - 1))
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [viewMode, currentPageNumber, stopSnippetAudio])
 
   const ensureSnippetAudio = () => {
     if (!snippetAudioRef.current) {
@@ -763,10 +849,15 @@ export function App() {
                 bookmarkedKeys={bookmarkedKeys}
                 activeWordKey={activeWord?.key ?? null}
                 playingAyahKey={playingAyahKey}
+                isPlayingPage={isPlayingPage}
                 onWordClick={handleWordClick}
                 onPlayAyah={handlePlayAyah}
+                onTogglePlayPage={handleTogglePlayPage}
                 onToggleBookmark={toggleBookmark}
-                onChangePage={handleSelectPage}
+                onChangePage={(p) => {
+                  stopSnippetAudio()
+                  handleSelectPage(p)
+                }}
               />
               <TajweedLegend
                 tajweedEnabled={tajweedEnabled}
@@ -1078,6 +1169,7 @@ export function App() {
         surahs={surahs}
         currentSurahId={currentSurahId}
         currentPageNumber={currentPageNumber}
+        initialTab={viewMode === 'mushaf' ? 'page' : 'surah'}
         uiLang={uiLang}
         onSelectSurah={handleSelectSurah}
         onSelectPage={handleSelectPage}

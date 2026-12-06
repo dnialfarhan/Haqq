@@ -1,5 +1,5 @@
-import type { CSSProperties, ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Bookmark, Volume2 } from 'lucide-react'
+import { useState, useRef, useEffect, type CSSProperties, type ReactNode } from 'react'
+import { ChevronLeft, ChevronRight, Bookmark, Volume2, Play, Pause, X } from 'lucide-react'
 import {
   BISMILLAH_TEXT,
   type AyahData,
@@ -25,8 +25,10 @@ interface MushafPageViewProps {
   bookmarkedKeys: Set<string>
   activeWordKey?: string | null
   playingAyahKey?: string | null
+  isPlayingPage?: boolean
   onWordClick: (verseKey: string, wordPosition: number, plainWord: string) => void
   onPlayAyah: (verseKey: string) => void
+  onTogglePlayPage: () => void
   onToggleBookmark: (ayah: AyahData, surahId: number, surahName: string) => void
   onChangePage: (pageNumber: number) => void
 }
@@ -66,16 +68,33 @@ export function MushafPageView({
   bookmarkedKeys,
   activeWordKey,
   playingAyahKey,
+  isPlayingPage = false,
   onWordClick,
   onPlayAyah,
+  onTogglePlayPage,
   onToggleBookmark,
   onChangePage,
 }: MushafPageViewProps) {
   const t = getUiStrings(uiLang)
   const showTranslations = translationLang !== 'off'
+  const [peekVerseKey, setPeekVerseKey] = useState<string | null>(null)
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null)
+
   const pageSurahs = pageData.surahIds
     .map((id) => surahs.find((s) => s.id === id))
     .filter((s): s is SurahMeta => Boolean(s))
+
+  // Clear mobile peek when page changes
+  useEffect(() => {
+    setPeekVerseKey(null)
+  }, [pageData.pageNumber])
+
+  // Sync-scroll active playing ayah in desktop translation sidebar
+  useEffect(() => {
+    if (!playingAyahKey) return
+    const el = document.getElementById(`mushaf-trans-${playingAyahKey}`)
+    el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [playingAyahKey])
 
   // Precompute Waqaf spans per verse on this page
   const waqafByVerse = new Map<string, ReturnType<typeof getWaqafSpansForWords>>()
@@ -86,7 +105,7 @@ export function MushafPageView({
     }
   }
 
-  // Group lines into continuous Surah sections for phone reflow & large desktop sizes
+  // Group lines into continuous Surah sections for mobile (< md)
   const flowingSections: { surahStartId?: number; words: MushafWord[] }[] = []
   for (const line of pageData.lines) {
     if (line.surahStartId) {
@@ -101,14 +120,37 @@ export function MushafPageView({
     }
   }
 
-  // Scale font cleanly with user's arabicSize slider (22px - 44px)
   const mobileFontSize = Math.max(20, Math.round(arabicSize * 0.92))
-  const desktopFontSize = Math.max(20, Math.round(arabicSize * 0.88))
-  const useStrictFifteenLines = desktopFontSize <= 26
+  const peekVerse = peekVerseKey
+    ? pageData.verses.find((v) => v.verseKey === peekVerseKey) ?? null
+    : null
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    const touch = e.touches[0]
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY }
+  }
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!touchStartRef.current) return
+    const touch = e.changedTouches[0]
+    const dx = touch.clientX - touchStartRef.current.x
+    const dy = touch.clientY - touchStartRef.current.y
+    touchStartRef.current = null
+
+    // Only trigger page turn on clear horizontal swipe
+    if (Math.abs(dx) > 65 && Math.abs(dy) < 45) {
+      if (dx < 0 && pageData.pageNumber < 604) {
+        onChangePage(pageData.pageNumber + 1)
+      } else if (dx > 0 && pageData.pageNumber > 1) {
+        onChangePage(pageData.pageNumber - 1)
+      }
+    }
+  }
 
   const renderWordButton = (w: MushafWord, key: string) => {
     const wordKey = `${w.verseKey}:${w.position}`
     const isActiveWord = activeWordKey === wordKey
+    const isPlayingAyah = playingAyahKey === w.verseKey
     const html =
       tajweedEnabled && w.tajweedHtml ? normalizeTajweedHtml(w.tajweedHtml) : null
 
@@ -120,8 +162,10 @@ export function MushafPageView({
         title={t.wordClickTitle}
         className={`inline p-0 m-0 border-0 bg-transparent font-inherit text-inherit leading-normal cursor-pointer rounded-sm transition-colors hover:bg-amber-500/15 dark:hover:bg-amber-300/15 ${
           isActiveWord
-            ? 'bg-amber-400/28 dark:bg-amber-300/22 underline decoration-2 decoration-amber-600 dark:decoration-amber-300 underline-offset-4'
-            : ''
+            ? 'bg-amber-400/30 dark:bg-amber-300/25 underline decoration-2 decoration-amber-600 dark:decoration-amber-300 underline-offset-4'
+            : isPlayingAyah
+              ? 'bg-[#0F5132]/10 dark:bg-emerald-500/15'
+              : ''
         }`}
         {...(html
           ? { dangerouslySetInnerHTML: { __html: html } }
@@ -130,6 +174,20 @@ export function MushafPageView({
     )
   }
 
+  const renderAyahEnd = (w: MushafWord, key: string) => (
+    <AyahEndMarker
+      key={key}
+      digit={w.textUthmani}
+      bookmarked={bookmarkedKeys.has(w.verseKey)}
+      isPlaying={playingAyahKey === w.verseKey}
+      onClick={() => {
+        onPlayAyah(w.verseKey)
+        setPeekVerseKey(w.verseKey)
+      }}
+      title={t.listenAyah(w.verseKey)}
+    />
+  )
+
   const renderWordGroups = (groupedWords: WaqafGroup[]) =>
     groupedWords.map((group, gIdx) => {
       const elements: ReactNode[] = []
@@ -137,20 +195,13 @@ export function MushafPageView({
         const w = group.items[wIdx]
         const nextW = group.items[wIdx + 1]
 
-        // Keep an AyahEndMarker glued to its preceding word so rosettes never orphan across lines
         if (!w.isEnd && nextW?.isEnd) {
           const isLastOfGroup = wIdx + 1 === group.items.length - 1
           elements.push(
             <span key={`${w.id}-${wIdx}-end`}>
               <span className="whitespace-nowrap">
                 {renderWordButton(w, `${w.id}-btn`)}
-                <AyahEndMarker
-                  digit={nextW.textUthmani}
-                  bookmarked={bookmarkedKeys.has(nextW.verseKey)}
-                  isPlaying={playingAyahKey === nextW.verseKey}
-                  onClick={() => onPlayAyah(nextW.verseKey)}
-                  title={t.listenAyah(nextW.verseKey)}
-                />
+                {renderAyahEnd(nextW, `${nextW.id}-end`)}
               </span>
               {!isLastOfGroup ? ' ' : ''}
             </span>,
@@ -163,13 +214,7 @@ export function MushafPageView({
         if (w.isEnd) {
           elements.push(
             <span key={`${w.id}-${wIdx}`}>
-              <AyahEndMarker
-                digit={w.textUthmani}
-                bookmarked={bookmarkedKeys.has(w.verseKey)}
-                isPlaying={playingAyahKey === w.verseKey}
-                onClick={() => onPlayAyah(w.verseKey)}
-                title={t.listenAyah(w.verseKey)}
-              />
+              {renderAyahEnd(w, `${w.id}-end`)}
               {!isLastOfGroup ? ' ' : ''}
             </span>,
           )
@@ -211,15 +256,15 @@ export function MushafPageView({
     })
 
   const renderSurahBanner = (surah: SurahMeta) => (
-    <div className="my-4 first:mt-0 text-center py-3 px-4 rounded-xl border border-[#0F5132]/20 dark:border-emerald-500/25 bg-[#0F5132]/6 dark:bg-emerald-500/10">
+    <div className="my-3.5 first:mt-0 text-center py-2.5 px-4 rounded-xl border border-[#0F5132]/20 dark:border-emerald-500/25 bg-[#0F5132]/6 dark:bg-emerald-500/10">
       <p className="font-quran text-2xl sm:text-3xl text-stone-900 dark:text-stone-100 leading-tight">
         سورة {surah.nameArabic}
       </p>
-      <p dir="ltr" className="text-xs text-stone-600 dark:text-stone-300 mt-1 tabular-nums">
+      <p dir="ltr" className="text-xs text-stone-600 dark:text-stone-300 mt-0.5 tabular-nums">
         {surah.nameSimple} · {(uiLang === 'en' ? surah.nameEnglish : surah.nameMalay) || surah.nameMalay} ({t.ayahCount(surah.versesCount)})
       </p>
       {surah.bismillahPre && surah.id !== 1 && surah.id !== 9 && (
-        <p className="font-quran text-xl sm:text-2xl text-stone-800 dark:text-stone-200 mt-2">
+        <p className="font-quran text-xl sm:text-2xl text-stone-800 dark:text-stone-200 mt-1.5">
           {BISMILLAH_TEXT}
         </p>
       )}
@@ -227,9 +272,9 @@ export function MushafPageView({
   )
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      {/* Page Top Bar (Juz + Surah + Quick Page Arrows) */}
-      <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-stone-200/80 dark:border-stone-800/80">
+    <div className="space-y-5">
+      {/* Page Top Bar (Juz + Surah + Play Page + Quick Page Arrows) */}
+      <div className="flex items-center justify-between gap-2 pb-3 border-b border-stone-200/80 dark:border-stone-800/80">
         <div className="flex items-center gap-2 min-w-0">
           <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#0F5132]/12 dark:bg-emerald-500/15 text-[#0F5132] dark:text-emerald-300 text-xs font-semibold tabular-nums shrink-0">
             {t.juzLabel(pageData.juzNumber)}
@@ -239,14 +284,31 @@ export function MushafPageView({
           </span>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={onTogglePlayPage}
+            className={`inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border text-xs font-semibold transition-colors ${
+              isPlayingPage
+                ? 'border-[#0F5132] bg-[#0F5132] text-white'
+                : 'border-stone-200/90 dark:border-stone-800 bg-white/70 dark:bg-[#191C1A] text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800'
+            }`}
+          >
+            {isPlayingPage ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">
+              {isPlayingPage
+                ? uiLang === 'en' ? 'Pause Page' : 'Jeda Halaman'
+                : uiLang === 'en' ? 'Play Page' : 'Mainkan Halaman'}
+            </span>
+          </button>
+
           <button
             type="button"
             disabled={pageData.pageNumber <= 1}
             onClick={() => onChangePage(pageData.pageNumber - 1)}
             aria-label={t.prevPageAria}
             title={t.prevPageAria}
-            className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200/90 dark:border-stone-800 bg-white/70 dark:bg-[#191C1A] text-stone-700 dark:text-stone-200 disabled:opacity-35 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+            className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-stone-200/90 dark:border-stone-800 bg-white/70 dark:bg-[#191C1A] text-stone-700 dark:text-stone-200 disabled:opacity-35 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -256,7 +318,7 @@ export function MushafPageView({
             onClick={() => onChangePage(pageData.pageNumber + 1)}
             aria-label={t.nextPageAria}
             title={t.nextPageAria}
-            className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200/90 dark:border-stone-800 bg-white/70 dark:bg-[#191C1A] text-stone-700 dark:text-stone-200 disabled:opacity-35 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+            className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-stone-200/90 dark:border-stone-800 bg-white/70 dark:bg-[#191C1A] text-stone-700 dark:text-stone-200 disabled:opacity-35 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -264,20 +326,20 @@ export function MushafPageView({
       </div>
 
       {/* Mushaf Page + Side/Bottom Translation Grid */}
-      <div className={showTranslations ? 'grid grid-cols-1 lg:grid-cols-12 gap-6 items-start' : ''}>
-        {/* Mushaf Card */}
+      <div className={showTranslations ? 'grid grid-cols-1 lg:grid-cols-12 gap-6 items-start' : 'max-w-2xl mx-auto'}>
+        {/* Tactile Book-Page Frame */}
         <section
           aria-label={`Mushaf ${t.pageLabel(pageData.pageNumber)}`}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
           className={`${
             showTranslations ? 'lg:col-span-7' : ''
-          } rounded-2xl border border-stone-200/90 dark:border-stone-800/90 bg-white/85 dark:bg-[#191C1A]/85 px-4 py-5 sm:px-7 sm:py-8`}
+          } mushaf-page-frame rounded-2xl border border-stone-200/90 dark:border-stone-800/90 ring-1 ring-inset ring-stone-200/40 dark:ring-stone-800/40 bg-[#FFFDF8] dark:bg-[#161A17] px-4 py-5 sm:px-7 sm:py-7 shadow-[0_2px_16px_rgba(0,0,0,0.03)]`}
         >
-          {/* Mobile (< md) OR enlarged desktop (> 26px): Continuous Flowing Mushaf Page */}
+          {/* Mobile (< md): Continuous Flowing Mushaf Page */}
           <div
             dir="rtl"
-            className={`${useStrictFifteenLines ? 'md:hidden ' : ''}space-y-5 ${
-              tajweedEnabled ? 'tajweed-enabled' : ''
-            }`}
+            className={`md:hidden space-y-5 ${tajweedEnabled ? 'tajweed-enabled' : ''}`}
           >
             {flowingSections.map((sec, sIdx) => {
               const startingSurah = sec.surahStartId
@@ -293,7 +355,7 @@ export function MushafPageView({
                     style={
                       {
                         '--mushaf-fs-mobile': `${mobileFontSize}px`,
-                        '--mushaf-fs-desktop': `${desktopFontSize}px`,
+                        '--mushaf-fs-desktop': `${mobileFontSize}px`,
                       } as CSSProperties
                     }
                     className={`mushaf-flow-text font-quran leading-[2.3] text-stone-900 dark:text-stone-100 ${
@@ -307,34 +369,36 @@ export function MushafPageView({
             })}
           </div>
 
-          {/* Tablet / Desktop (md+) at standard Madinah scale: Authentic 15-Line Layout */}
-          {useStrictFifteenLines && (
-            <div
-              dir="rtl"
-              className={`hidden md:block space-y-2 ${tajweedEnabled ? 'tajweed-enabled' : ''}`}
-            >
-              {pageData.lines.map((line) => {
-                const startingSurah = line.surahStartId
-                  ? surahs.find((s) => s.id === line.surahStartId)
-                  : undefined
-                const groupedWords = groupWordsByWaqaf(line.words, waqafEnabled, waqafByVerse)
+          {/* Tablet / Desktop (md+): Edge-to-Edge 15-Line Madinah Layout */}
+          <div
+            dir="rtl"
+            className={`hidden md:block space-y-1.5 ${tajweedEnabled ? 'tajweed-enabled' : ''}`}
+          >
+            {pageData.lines.map((line) => {
+              const startingSurah = line.surahStartId
+                ? surahs.find((s) => s.id === line.surahStartId)
+                : undefined
+              const groupedWords = groupWordsByWaqaf(line.words, waqafEnabled, waqafByVerse)
+              const isShortOrIntro = pageData.pageNumber <= 2 || line.words.length < 4
 
-                return (
-                  <div key={line.lineNumber}>
-                    {startingSurah && renderSurahBanner(startingSurah)}
-                    <p
-                      style={{ fontSize: `${desktopFontSize}px` }}
-                      className={`font-quran leading-[2.2] text-stone-900 dark:text-stone-100 ${
-                        pageData.pageNumber === 1 ? 'text-center' : 'text-justify'
-                      }`}
-                    >
-                      {renderWordGroups(groupedWords)}
-                    </p>
-                  </div>
-                )
-              })}
-            </div>
-          )}
+              return (
+                <div key={line.lineNumber}>
+                  {startingSurah && renderSurahBanner(startingSurah)}
+                  <p
+                    className={`mushaf-line-text font-quran leading-[2.15] text-stone-900 dark:text-stone-100 flex items-baseline ${
+                      pageData.pageNumber <= 2
+                        ? 'justify-center gap-x-2 flex-wrap'
+                        : isShortOrIntro
+                          ? 'justify-start gap-x-2 flex-wrap'
+                          : 'justify-between flex-nowrap'
+                    }`}
+                  >
+                    {renderWordGroups(groupedWords)}
+                  </p>
+                </div>
+              )
+            })}
+          </div>
 
           {/* Bottom Page Footer */}
           <div className="mt-6 pt-4 border-t border-stone-200/70 dark:border-stone-800/70 flex items-center justify-between gap-2">
@@ -342,7 +406,7 @@ export function MushafPageView({
               type="button"
               disabled={pageData.pageNumber <= 1}
               onClick={() => onChangePage(pageData.pageNumber - 1)}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl border border-stone-200 dark:border-stone-800 text-xs font-medium text-stone-700 dark:text-stone-200 disabled:opacity-40 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-[42px] px-3.5 rounded-xl border border-stone-200 dark:border-stone-800 text-xs font-medium text-stone-700 dark:text-stone-200 disabled:opacity-40 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
             >
               <ChevronLeft className="w-4 h-4" />
               <span>{t.prevBtn}</span>
@@ -354,7 +418,7 @@ export function MushafPageView({
               type="button"
               disabled={pageData.pageNumber >= 604}
               onClick={() => onChangePage(pageData.pageNumber + 1)}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl border border-stone-200 dark:border-stone-800 text-xs font-medium text-stone-700 dark:text-stone-200 disabled:opacity-40 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-[42px] px-3.5 rounded-xl border border-stone-200 dark:border-stone-800 text-xs font-medium text-stone-700 dark:text-stone-200 disabled:opacity-40 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
             >
               <span>{t.nextBtn}</span>
               <ChevronRight className="w-4 h-4" />
@@ -385,7 +449,13 @@ export function MushafPageView({
               const isPlayingThis = playingAyahKey === v.verseKey
 
               return (
-                <div key={v.verseKey} className="px-4 py-3.5 space-y-1.5">
+                <div
+                  key={v.verseKey}
+                  id={`mushaf-trans-${v.verseKey}`}
+                  className={`px-4 py-3.5 space-y-1.5 transition-colors ${
+                    isPlayingThis ? 'bg-[#0F5132]/8 dark:bg-emerald-500/12' : ''
+                  }`}
+                >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[#0F5132] dark:text-emerald-400 tabular-nums">
                       {surahName} {v.verseKey}
@@ -396,7 +466,7 @@ export function MushafPageView({
                         onClick={() => onPlayAyah(v.verseKey)}
                         aria-label={t.listenAyah(v.verseKey)}
                         title={t.listenAyah(v.verseKey)}
-                        className={`inline-flex items-center justify-center w-11 h-11 rounded-xl transition-colors ${
+                        className={`inline-flex items-center justify-center w-10 h-10 rounded-xl transition-colors ${
                           isPlayingThis
                             ? 'text-white bg-[#0F5132] dark:bg-emerald-500 dark:text-stone-950'
                             : 'text-stone-400 hover:text-[#0F5132] dark:hover:text-emerald-400 hover:bg-stone-200/50 dark:hover:bg-stone-800/60'
@@ -410,7 +480,7 @@ export function MushafPageView({
                         aria-label={
                           bookmarked ? t.removeBookmarkAyah(v.verseKey) : t.bookmarkAyah(v.verseKey)
                         }
-                        className={`inline-flex items-center justify-center w-11 h-11 rounded-xl transition-colors ${
+                        className={`inline-flex items-center justify-center w-10 h-10 rounded-xl transition-colors ${
                           bookmarked
                             ? 'text-[#0F5132] dark:text-emerald-400 bg-[#0F5132]/10 dark:bg-emerald-500/15'
                             : 'text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800/60'
@@ -437,6 +507,39 @@ export function MushafPageView({
           </aside>
         )}
       </div>
+
+      {/* Mobile Quick-Peek Translation Card when tapping an Ayah Medallion */}
+      {peekVerse && (
+        <div
+          role="region"
+          aria-label={`Terjemahan ${peekVerse.verseKey}`}
+          className="md:hidden fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-25 p-3.5 rounded-2xl border border-[#0F5132]/30 dark:border-emerald-500/35 bg-[#FAF8F5]/97 dark:bg-[#191C1A]/97 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.14)] animate-sheet-up"
+        >
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <span className="text-xs font-semibold text-[#0F5132] dark:text-emerald-400 tabular-nums">
+              {peekVerse.verseKey}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPeekVerseKey(null)}
+              aria-label="Tutup terjemahan"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          {(translationLang === 'ms' || translationLang === 'both' || translationLang === 'off') && (
+            <p className="text-xs leading-relaxed text-stone-700 dark:text-stone-200">
+              {peekVerse.malay}
+            </p>
+          )}
+          {(translationLang === 'en' || translationLang === 'both') && (
+            <p className="mt-1 text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">
+              {peekVerse.english}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   )
 }
