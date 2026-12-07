@@ -1,4 +1,5 @@
-import { Check, Minus, Plus, Sun, Moon, BookOpen, Globe } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Check, Download, Minus, Plus, Sun, Moon, BookOpen, Globe } from 'lucide-react'
 import {
   BISMILLAH_TEXT,
   QARIS,
@@ -8,6 +9,7 @@ import {
   type ReadingTheme,
 } from '../types/quran'
 import { getUiStrings } from '../i18n/translations'
+import { downloadAllSurahsForOffline, getOfflineSurahCount } from '../services/qulService'
 import { BottomSheet } from './BottomSheet'
 
 interface SettingsSheetProps {
@@ -58,6 +60,35 @@ export function SettingsSheet({
   onOpenTajweedGuide,
 }: SettingsSheetProps) {
   const t = getUiStrings(uiLang)
+  const [offlineCount, setOfflineCount] = useState(0)
+  const [downloadingOffline, setDownloadingOffline] = useState(false)
+  const [offlineError, setOfflineError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    void getOfflineSurahCount().then(setOfflineCount)
+  }, [open])
+
+  const handleDownloadOffline = async () => {
+    if (downloadingOffline) return
+    setDownloadingOffline(true)
+    setOfflineError(null)
+    try {
+      await downloadAllSurahsForOffline((done) => {
+        setOfflineCount((prev) => Math.max(prev, done))
+      })
+      const count = await getOfflineSurahCount()
+      setOfflineCount(count)
+    } catch {
+      setOfflineError(
+        uiLang === 'ms'
+          ? 'Gagal memuat turun. Semak sambungan internet anda.'
+          : 'Download failed. Check your internet connection.',
+      )
+    } finally {
+      setDownloadingOffline(false)
+    }
+  }
   const translationChoices: TranslationLang[] = ['en', 'ms', 'both', 'off']
 
   return (
@@ -432,6 +463,56 @@ export function SettingsSheet({
                 </button>
               )
             })}
+          </div>
+        </section>
+
+        {/* Offline Quran */}
+        <section>
+          <h3 className="text-xs font-semibold text-stone-500 dark:text-night-muted mb-2">
+            {uiLang === 'ms' ? 'Bacaan Luar Talian' : 'Offline Reading'}
+          </h3>
+          <div className="rounded-xl border border-stone-200 dark:border-night-border bg-white/80 dark:bg-night-card p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-sm font-medium text-stone-900 dark:text-night-ink">
+                  {uiLang === 'ms' ? 'Simpan Al-Quran (114 Surah)' : 'Save Al-Quran (114 Surahs)'}
+                </div>
+                <div className="text-[11px] text-stone-500 dark:text-night-muted">
+                  {offlineCount >= 114
+                    ? uiLang === 'ms'
+                      ? 'Semua 114 surah sedia untuk dibaca luar talian'
+                      : 'All 114 surahs ready for offline reading'
+                    : uiLang === 'ms'
+                      ? `${offlineCount} / 114 surah disimpan`
+                      : `${offlineCount} / 114 surahs saved`}
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={downloadingOffline || offlineCount >= 114}
+                onClick={handleDownloadOffline}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#0F5132] text-white dark:bg-jade-fill hover:bg-[#0c4228] dark:hover:bg-jade-fill-hover disabled:opacity-60 transition-colors shrink-0"
+              >
+                {offlineCount >= 114 ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    {uiLang === 'ms' ? 'Selesai' : 'Saved'}
+                  </>
+                ) : (
+                  <>
+                    <Download className="w-3.5 h-3.5" />
+                    {downloadingOffline
+                      ? `${offlineCount}/114`
+                      : uiLang === 'ms'
+                        ? 'Muat Turun'
+                        : 'Download'}
+                  </>
+                )}
+              </button>
+            </div>
+            {offlineError && (
+              <p className="text-[11px] text-red-600 dark:text-red-400">{offlineError}</p>
+            )}
           </div>
         </section>
       </div>

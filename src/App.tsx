@@ -16,6 +16,8 @@ import {
   Volume2,
   BookOpen,
   X,
+  Clock,
+  Home,
 } from 'lucide-react'
 import {
   BISMILLAH_TEXT,
@@ -47,6 +49,9 @@ import { getUiStrings } from './i18n/translations'
 import { SurahSheet } from './components/SurahSheet'
 import { BookmarksSheet } from './components/BookmarksSheet'
 import { SettingsSheet } from './components/SettingsSheet'
+import { PrayerTimesSheet } from './components/PrayerTimesSheet'
+import { HomePage } from './components/HomePage'
+import { loadPrayerPrefs, type PrayerNotificationPrefs } from './services/prayerService'
 import { TajweedGuideSheet } from './components/TajweedGuideSheet'
 import { AudioDock } from './components/AudioDock'
 import { ReadingSkeleton } from './components/ReadingSkeleton'
@@ -94,6 +99,9 @@ export function App() {
   const [surahSheetOpen, setSurahSheetOpen] = useState(false)
   const [bookmarksSheetOpen, setBookmarksSheetOpen] = useState(false)
   const [settingsSheetOpen, setSettingsSheetOpen] = useState(false)
+  const [prayerSheetOpen, setPrayerSheetOpen] = useState(false)
+  const [showHome, setShowHome] = useState(true)
+  const [prayerPrefs, setPrayerPrefs] = useState<PrayerNotificationPrefs>(() => loadPrayerPrefs())
   const [tajweedGuideOpen, setTajweedGuideOpen] = useState(false)
 
   const [isPlaying, setIsPlaying] = useState(false)
@@ -486,9 +494,13 @@ export function App() {
     }
     if (viewMode === 'mushaf') {
       setPageLoading(true)
-      fetchSurahFirstPage(id).then((pageNum) => {
-        setCurrentPageNumber(pageNum)
-      })
+      fetchSurahFirstPage(id)
+        .then((pageNum) => {
+          setCurrentPageNumber(pageNum)
+        })
+        .catch(() => {
+          setPageLoading(false)
+        })
     }
   }
 
@@ -504,9 +516,13 @@ export function App() {
   const handleChangeViewMode = (mode: ViewMode) => {
     if (mode === 'mushaf' && viewMode !== 'mushaf') {
       setPageLoading(true)
-      fetchSurahFirstPage(currentSurahId).then((pageNum) => {
-        setCurrentPageNumber(pageNum)
-      })
+      fetchSurahFirstPage(currentSurahId)
+        .then((pageNum) => {
+          setCurrentPageNumber(pageNum)
+        })
+        .catch(() => {
+          setPageLoading(false)
+        })
     }
     setViewMode(mode)
   }
@@ -738,6 +754,30 @@ export function App() {
               {uiLang === 'en' ? 'EN' : 'BM'}
             </button>
 
+            {/* Home Button (when in reader) */}
+            {!showHome && (
+              <button
+                type="button"
+                onClick={() => setShowHome(true)}
+                aria-label={t.homeBtnLabel}
+                title={t.homeBtnLabel}
+                className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200/90 dark:border-night-border dark:bg-night-surface/60 text-stone-600 dark:text-night-body hover:bg-stone-200/50 dark:hover:bg-night-hover transition-colors"
+              >
+                <Home className="w-4 h-4" />
+              </button>
+            )}
+
+            {/* Prayer Times & Azan Button */}
+            <button
+              type="button"
+              onClick={() => setPrayerSheetOpen(true)}
+              aria-label={t.prayerSheetTitle}
+              title={t.prayerSheetTitle}
+              className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200/90 dark:border-night-border dark:bg-night-surface/60 text-stone-600 dark:text-night-body hover:bg-stone-200/50 dark:hover:bg-night-hover transition-colors"
+            >
+              <Clock className="w-4 h-4" />
+            </button>
+
             {/* Desktop Reading Settings Button */}
             <button
               type="button"
@@ -763,14 +803,25 @@ export function App() {
         </div>
       </header>
 
-      {/* Main Reading Canvas */}
-      <main
-        className={`flex-1 w-full ${viewMode === 'mushaf' ? 'max-w-6xl' : 'max-w-3xl'
-          } mx-auto px-4 sm:px-6 pt-6 sm:pt-10 ${hasAudioSession || activeWord || playingAyahKey
-            ? 'pb-48 md:pb-28'
-            : 'pb-28 md:pb-16'
-          }`}
-      >
+      {showHome ? (
+        <main className="flex-1 w-full pb-16">
+          <HomePage
+            uiLang={uiLang}
+            prayerPrefs={prayerPrefs}
+            lastSurahName={currentSurah?.nameSimple}
+            lastPageNumber={currentPageNumber}
+            onReadQuran={() => setShowHome(false)}
+            onOpenPrayerTimes={() => setPrayerSheetOpen(true)}
+          />
+        </main>
+      ) : (
+        <main
+          className={`flex-1 w-full ${viewMode === 'mushaf' ? 'max-w-6xl' : 'max-w-3xl'
+            } mx-auto px-4 sm:px-6 pt-6 sm:pt-10 ${hasAudioSession || activeWord || playingAyahKey
+              ? 'pb-48 md:pb-28'
+              : 'pb-28 md:pb-16'
+            }`}
+        >
         {/* Surah Header (Ayat mode only; Mushaf mode renders page/surah header) */}
         {viewMode === 'ayah' && (
           <section className="text-center pb-7 sm:pb-8 mb-6 sm:mb-8 border-b border-stone-200/80 dark:border-night-divider">
@@ -1069,7 +1120,8 @@ export function App() {
             )}
           </nav>
         )}
-      </main>
+        </main>
+      )}
 
       {/* Word / Single-Ayah Recitation Helper Pill */}
       {(activeWord || playingAyahKey) && (
@@ -1210,6 +1262,14 @@ export function App() {
         waqafEnabled={waqafEnabled}
         onChangeWaqafEnabled={setWaqafEnabled}
         onOpenTajweedGuide={() => setTajweedGuideOpen(true)}
+      />
+
+      <PrayerTimesSheet
+        open={prayerSheetOpen}
+        onClose={() => setPrayerSheetOpen(false)}
+        uiLang={uiLang}
+        prefs={prayerPrefs}
+        onUpdatePrefs={setPrayerPrefs}
       />
 
       <TajweedGuideSheet

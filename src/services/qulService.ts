@@ -6,6 +6,7 @@ import type {
   SurahMeta,
 } from '../types/quran'
 import { cleanTranslationHtml, normalizeHafsChars, splitTajweedHtmlWords } from '../utils/tajweed'
+import { idbCountByPrefix, idbGet, idbSet } from '../utils/offlineDb'
 
 const CACHE_PREFIX = 'haqq_qul_v5_'
 
@@ -15,27 +16,27 @@ const CACHE_PREFIX = 'haqq_qul_v5_'
 const MALAY_TRANSLATION_ID = 39
 const ENGLISH_TRANSLATION_ID = 20
 
-function readCached<T>(key: string): T | null {
+async function readCached<T>(key: string): Promise<T | null> {
+  const fromIdb = await idbGet<T>(key)
+  if (fromIdb !== null) return fromIdb
   try {
     const raw = localStorage.getItem(key)
     if (!raw) return null
-    return JSON.parse(raw) as T
+    const parsed = JSON.parse(raw) as T
+    void idbSet(key, parsed)
+    return parsed
   } catch {
     return null
   }
 }
 
-function writeCached(key: string, value: unknown): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    // Ignore quota exceeded errors so reading still works in memory
-  }
+async function writeCached(key: string, value: unknown): Promise<void> {
+  await idbSet(key, value)
 }
 
 export async function fetchSurahList(): Promise<SurahMeta[]> {
   const cacheKey = `${CACHE_PREFIX}chapters_v2`
-  const cached = readCached<SurahMeta[]>(cacheKey)
+  const cached = await readCached<SurahMeta[]>(cacheKey)
   if (cached && cached.length > 0) {
     return cached
   }
@@ -62,13 +63,13 @@ export async function fetchSurahList(): Promise<SurahMeta[]> {
     bismillahPre: Boolean(c.bismillah_pre),
   }))
 
-  writeCached(cacheKey, chapters)
+  await writeCached(cacheKey, chapters)
   return chapters
 }
 
 export async function fetchSurahAyahs(surahId: number): Promise<AyahData[]> {
   const cacheKey = `${CACHE_PREFIX}surah_${surahId}`
-  const cached = readCached<AyahData[]>(cacheKey)
+  const cached = await readCached<AyahData[]>(cacheKey)
   if (cached && cached.length > 0) {
     return cached
   }
@@ -105,14 +106,14 @@ export async function fetchSurahAyahs(surahId: number): Promise<AyahData[]> {
     english: cleanTranslationHtml(enTranslations[idx]?.text || ''),
   }))
 
-  writeCached(cacheKey, ayahs)
+  await writeCached(cacheKey, ayahs)
   return ayahs
 }
 
 export async function fetchMushafPage(pageNumber: number): Promise<MushafPageData> {
   const clamped = Math.min(604, Math.max(1, pageNumber))
   const cacheKey = `${CACHE_PREFIX}page_${clamped}`
-  const cached = readCached<MushafPageData>(cacheKey)
+  const cached = await readCached<MushafPageData>(cacheKey)
   if (cached && cached.lines && cached.lines.length > 0) {
     return cached
   }
@@ -219,16 +220,51 @@ export async function fetchMushafPage(pageNumber: number): Promise<MushafPageDat
     lines,
   }
 
-  writeCached(cacheKey, pageData)
+  await writeCached(cacheKey, pageData)
   return pageData
 }
 
 export async function fetchSurahFirstPage(surahId: number): Promise<number> {
+  const cacheKey = `${CACHE_PREFIX}first_page_${surahId}`
+  const cached = await readCached<number>(cacheKey)
+  if (typeof cached === 'number' && cached >= 1) {
+    return cached
+  }
+
   const res = await fetch(`https://api.quran.com/api/v4/chapters/${surahId}`)
   if (!res.ok) return 1
   const json = await res.json()
   const pages: number[] = json.chapter?.pages || []
-  return pages[0] || 1
+  const firstPage = pages[0] || 1
+  await writeCached(cacheKey, firstPage)
+  return firstPage
+}
+
+export async function getOfflineSurahCount(): Promise<number> {
+  return idbCountByPrefix(`${CACHE_PREFIX}surah_`)
+}
+
+export async function downloadAllSurahsForOffline(
+  onProgress?: (done: number, total: number) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const total = 114
+  await fetchSurahList()
+  let done = 0
+  const batchSize = 4
+  for (let start = 1; start <= total; start += batchSize) {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    const batch: Promise<void>[] = []
+    for (let id = start; id < start + batchSize && id <= total; id++) {
+      batch.push(
+        fetchSurahAyahs(id).then(() => {
+          done += 1
+          onProgress?.(done, total)
+        }),
+      )
+    }
+    await Promise.all(batch)
+  }
 }
 
 export function getWordAudioUrl(verseKey: string, wordPosition: number): string {
