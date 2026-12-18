@@ -7,6 +7,8 @@ import type {
 } from '../types/quran'
 import { cleanTranslationHtml, normalizeHafsChars, splitTajweedHtmlWords } from '../utils/tajweed'
 import { idbCountByPrefix, idbGet, idbSet } from '../utils/offlineDb'
+import { sanitizeHtml } from '../utils/sanitizeHtml'
+import { pageOfVerse } from '../data/mushafPages'
 
 const CACHE_PREFIX = 'haqq_qul_v5_'
 
@@ -238,6 +240,96 @@ export async function fetchSurahFirstPage(surahId: number): Promise<number> {
   const firstPage = pages[0] || 1
   await writeCached(cacheKey, firstPage)
   return firstPage
+}
+
+/** Fetch a single verse (Arabic + MS/EN translations + page) by its key, e.g. "2:255". */
+export async function fetchVerseByKey(verseKey: string): Promise<AyahData> {
+  const cacheKey = `${CACHE_PREFIX}verse_${verseKey}`
+  const cached = await readCached<AyahData>(cacheKey)
+  if (cached && cached.arabic) {
+    return cached
+  }
+
+  const res = await fetch(
+    `https://api.quran.com/api/v4/verses/by_key/${verseKey}` +
+      `?translations=${MALAY_TRANSLATION_ID},${ENGLISH_TRANSLATION_ID}` +
+      `&fields=text_uthmani,text_uthmani_tajweed,page_number,juz_number`,
+  )
+  if (!res.ok) throw new Error(`Failed to load verse ${verseKey}`)
+  const json = await res.json()
+  const v = json.verse
+  if (!v) throw new Error(`Verse ${verseKey} not found`)
+  const translations: any[] = v.translations || []
+  const byResource = (id: number, fallbackIdx: number) =>
+    cleanTranslationHtml(
+      (translations.find((tr) => tr.resource_id === id) ?? translations[fallbackIdx])?.text || '',
+    )
+
+  const ayah: AyahData = {
+    number: v.verse_number ?? Number(verseKey.split(':')[1]),
+    verseKey: v.verse_key ?? verseKey,
+    arabic: (v.text_uthmani || '').trim(),
+    tajweedHtml: v.text_uthmani_tajweed || undefined,
+    malay: byResource(MALAY_TRANSLATION_ID, 0),
+    english: byResource(ENGLISH_TRANSLATION_ID, 1),
+    pageNumber: v.page_number,
+    juzNumber: v.juz_number,
+  }
+
+  await writeCached(cacheKey, ayah)
+  return ayah
+}
+
+/** Mushaf page (1–604) on which a verse appears — resolved offline from a static table. */
+export async function fetchVersePage(verseKey: string): Promise<number> {
+  const [surah, ayah] = verseKey.split(':').map(Number)
+  if (!surah || !ayah) throw new Error(`Bad verse key ${verseKey}`)
+  return pageOfVerse(surah, ayah)
+}
+
+export interface TafsirResult {
+  verseKey: string
+  tafsirId: number
+  resourceName: string
+  /** Sanitised HTML; empty when this ayah is explained together with a neighbour. */
+  html: string
+}
+
+export async function fetchTafsir(tafsirId: number, verseKey: string): Promise<TafsirResult> {
+  const cacheKey = `${CACHE_PREFIX}tafsir_${tafsirId}_${verseKey}`
+  const cached = await readCached<TafsirResult>(cacheKey)
+  if (cached && typeof cached.html === 'string') return cached
+
+  const res = await fetch(`https://api.quran.com/api/v4/tafsirs/${tafsirId}/by_ayah/${verseKey}`)
+  if (!res.ok) throw new Error(`Failed to load tafsir for ${verseKey}`)
+  const json = await res.json()
+  const t = json.tafsir ?? {}
+  const result: TafsirResult = {
+    verseKey,
+    tafsirId,
+    resourceName: t.resource_name || t.translated_name?.name || '',
+    html: sanitizeHtml(t.text || '').trim(),
+  }
+  await writeCached(cacheKey, result)
+  return result
+}
+
+const TRANSLITERATION_ID = 57
+
+/** Latin transliteration lines for every ayah in a surah (index = ayah - 1). */
+export async function fetchSurahTransliteration(surahId: number): Promise<string[]> {
+  const cacheKey = `${CACHE_PREFIX}translit_${surahId}`
+  const cached = await readCached<string[]>(cacheKey)
+  if (cached && cached.length > 0) return cached
+
+  const res = await fetch(
+    `https://api.quran.com/api/v4/quran/translations/${TRANSLITERATION_ID}?chapter_number=${surahId}`,
+  )
+  if (!res.ok) throw new Error(`Failed to load transliteration for ${surahId}`)
+  const json = await res.json()
+  const lines: string[] = (json.translations || []).map((tr: any) => cleanTranslationHtml(tr.text || ''))
+  await writeCached(cacheKey, lines)
+  return lines
 }
 
 export async function getOfflineSurahCount(): Promise<number> {

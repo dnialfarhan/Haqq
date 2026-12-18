@@ -18,6 +18,8 @@ import {
   X,
   Clock,
   Home,
+  BookText,
+  Repeat,
 } from 'lucide-react'
 import {
   BISMILLAH_TEXT,
@@ -25,6 +27,9 @@ import {
   type AyahData,
   type BookmarkItem,
   type MushafPageData,
+  type ReadingProgress,
+  type RecentReadItem,
+  type RepeatPlan,
   type SurahMeta,
   type TranslationLang,
   type UiLang,
@@ -38,12 +43,17 @@ import {
   getWordAudioUrl,
   fetchMushafPage,
   fetchSurahFirstPage,
+  fetchVersePage,
+  fetchSurahTransliteration,
 } from './services/qulService'
 import {
+  RECENT_MAX,
   loadBookmarks,
   loadPreferences,
+  loadRecent,
   saveBookmarks,
   savePreferences,
+  saveRecent,
 } from './utils/storage'
 import { getUiStrings } from './i18n/translations'
 import { SurahSheet } from './components/SurahSheet'
@@ -57,9 +67,22 @@ import { AudioDock } from './components/AudioDock'
 import { ReadingSkeleton } from './components/ReadingSkeleton'
 import { ArabicText } from './components/ArabicText'
 import { AyahEndMarker } from './components/AyahEndMarker'
-import { TajweedLegend } from './components/TajweedLegend'
 import { MushafPageView } from './components/MushafPageView'
 import { toArabicIndic } from './utils/tajweed'
+import { TafsirSheet } from './components/TafsirSheet'
+import { RepeatSheet } from './components/RepeatSheet'
+import { GoalSheet } from './components/GoalSheet'
+import { loadProgress, markPageRead, saveProgress, startNewKhatam } from './utils/progress'
+import { pageOfVerse } from './data/mushafPages'
+
+/** One pass over a memorisation range: each ayah repeated `perAyah` times. */
+function buildRepeatQueue(plan: RepeatPlan): string[] {
+  const keys: string[] = []
+  for (let a = plan.fromAyah; a <= plan.toAyah; a++) {
+    for (let r = 0; r < plan.perAyah; r++) keys.push(`${plan.surahId}:${a}`)
+  }
+  return keys
+}
 
 export function App() {
   const [initialPrefs] = useState(() => loadPreferences())
@@ -77,6 +100,11 @@ export function App() {
   const [tajweedEnabled, setTajweedEnabled] = useState<boolean>(initialPrefs.tajweedEnabled)
   const [waqafEnabled, setWaqafEnabled] = useState<boolean>(initialPrefs.waqafEnabled)
   const [readingTheme, setReadingTheme] = useState(initialPrefs.readingTheme)
+  const [transliterationEnabled, setTransliterationEnabled] = useState<boolean>(
+    initialPrefs.transliterationEnabled,
+  )
+  const [keepAwake, setKeepAwake] = useState<boolean>(initialPrefs.keepAwake)
+  const [tafsirId, setTafsirId] = useState<number>(initialPrefs.tafsirId)
 
   const t = useMemo(() => getUiStrings(uiLang), [uiLang])
 
@@ -103,6 +131,36 @@ export function App() {
   const [showHome, setShowHome] = useState(true)
   const [prayerPrefs, setPrayerPrefs] = useState<PrayerNotificationPrefs>(() => loadPrayerPrefs())
   const [tajweedGuideOpen, setTajweedGuideOpen] = useState(false)
+  const [tafsirVerseKey, setTafsirVerseKey] = useState<string | null>(null)
+  const [repeatOriginKey, setRepeatOriginKey] = useState<string | null>(null)
+  const [goalSheetOpen, setGoalSheetOpen] = useState(false)
+
+  // Reading goal / khatam progress (pages counted automatically)
+  const [progress, setProgress] = useState<ReadingProgress>(() => loadProgress())
+  useEffect(() => {
+    saveProgress(progress)
+  }, [progress])
+
+  // Transliteration lines for the open surah (Ayat mode)
+  const [translit, setTranslit] = useState<{ surahId: number; lines: string[] } | null>(null)
+
+  // Automatic last-read tracking ("continue where you left off" + recent history)
+  const [recent, setRecent] = useState<RecentReadItem[]>(() => loadRecent())
+  // Ayat mode: topmost visible ayah (set by an IntersectionObserver)
+  const [ayahReadingPos, setAyahReadingPos] = useState<{
+    surahId: number
+    ayahNumber: number
+  } | null>(null)
+
+  // Verse briefly highlighted after a search / resume / bookmark jump
+  const [focusVerseKey, setFocusVerseKey] = useState<string | null>(null)
+  const focusTimerRef = useRef<number | null>(null)
+  const currentPageRef = useRef(currentPageNumber)
+  const viewModeRef = useRef(viewMode)
+  useEffect(() => {
+    currentPageRef.current = currentPageNumber
+    viewModeRef.current = viewMode
+  }, [currentPageNumber, viewMode])
 
   const [isPlaying, setIsPlaying] = useState(false)
   const [audioLoading, setAudioLoading] = useState(false)
@@ -150,6 +208,9 @@ export function App() {
       tajweedEnabled,
       waqafEnabled,
       readingTheme,
+      transliterationEnabled,
+      keepAwake,
+      tafsirId,
     })
   }, [
     uiLang,
@@ -163,12 +224,20 @@ export function App() {
     tajweedEnabled,
     waqafEnabled,
     readingTheme,
+    transliterationEnabled,
+    keepAwake,
+    tafsirId,
   ])
 
   // Persist bookmarks
   useEffect(() => {
     saveBookmarks(bookmarks)
   }, [bookmarks])
+
+  // Persist recent reading history
+  useEffect(() => {
+    saveRecent(recent)
+  }, [recent])
 
   // Fetch 114 surah metadata once
   useEffect(() => {
@@ -261,8 +330,19 @@ export function App() {
   const [isPlayingPage, setIsPlayingPage] = useState(false)
   const pageQueueRef = useRef<string[]>([])
 
+  // Memorisation (hafazan) repeat session layered on the same ayah queue
+  const [repeatSession, setRepeatSession] = useState<{
+    plan: RepeatPlan
+    played: number
+    total: number | null
+  } | null>(null)
+  const repeatPlanRef = useRef<RepeatPlan | null>(null)
+  const repeatLoopsLeftRef = useRef(0)
+
   const stopSnippetAudio = useCallback(() => {
     pageQueueRef.current = []
+    repeatPlanRef.current = null
+    setRepeatSession(null)
     setIsPlayingPage(false)
     if (snippetAudioRef.current) {
       snippetAudioRef.current.pause()
@@ -277,7 +357,9 @@ export function App() {
       try {
         setPlayingAyahKey(verseKey)
         const recitationId =
-          QARIS.find((q) => q.id === selectedQariId)?.recitationId ?? QARIS[0].recitationId
+          repeatPlanRef.current?.recitationId ??
+          QARIS.find((q) => q.id === selectedQariId)?.recitationId ??
+          QARIS[0].recitationId
         const url = await fetchAyahAudioUrl(recitationId, verseKey)
         if (!url) throw new Error('No ayah audio URL')
         if (!snippetAudioRef.current) {
@@ -285,16 +367,29 @@ export function App() {
         }
         const audio = snippetAudioRef.current
         audio.onended = () => {
+          const plan = repeatPlanRef.current
+          // Refill the queue for another pass over the memorisation range
+          if (pageQueueRef.current.length === 0 && plan) {
+            if (plan.rangeLoops === 0 || repeatLoopsLeftRef.current > 1) {
+              if (plan.rangeLoops !== 0) repeatLoopsLeftRef.current -= 1
+              pageQueueRef.current = buildRepeatQueue(plan)
+            }
+          }
           if (pageQueueRef.current.length > 0) {
             const nextKey = pageQueueRef.current.shift()!
+            if (plan) setRepeatSession((s) => (s ? { ...s, played: s.played + 1 } : s))
             playVerseInQueue(nextKey)
           } else {
+            repeatPlanRef.current = null
+            setRepeatSession(null)
             setIsPlayingPage(false)
             setPlayingAyahKey(null)
           }
         }
         audio.onerror = () => {
           pageQueueRef.current = []
+          repeatPlanRef.current = null
+          setRepeatSession(null)
           setIsPlayingPage(false)
           setPlayingAyahKey(null)
           setAudioError(t.ayahAudioUnavailable(verseKey))
@@ -303,12 +398,38 @@ export function App() {
         await audio.play()
       } catch {
         pageQueueRef.current = []
+        repeatPlanRef.current = null
+        setRepeatSession(null)
         setIsPlayingPage(false)
         setPlayingAyahKey(null)
         setAudioError(t.ayahAudioUnavailable(verseKey))
       }
     },
     [selectedQariId, t],
+  )
+
+  const startRepeat = useCallback(
+    (plan: RepeatPlan) => {
+      stopSnippetAudio()
+      if (audioRef.current && isPlaying) {
+        audioRef.current.pause()
+        setIsPlaying(false)
+      }
+      setAudioError(null)
+      const keys = buildRepeatQueue(plan)
+      if (keys.length === 0) return
+      repeatPlanRef.current = plan
+      repeatLoopsLeftRef.current = plan.rangeLoops
+      setRepeatSession({
+        plan,
+        played: 1,
+        total: plan.rangeLoops === 0 ? null : keys.length * plan.rangeLoops,
+      })
+      const first = keys.shift()!
+      pageQueueRef.current = keys
+      playVerseInQueue(first)
+    },
+    [stopSnippetAudio, isPlaying, playVerseInQueue],
   )
 
   const handleTogglePlayPage = useCallback(() => {
@@ -326,6 +447,8 @@ export function App() {
 
     setAudioError(null)
     setActiveWord(null)
+    repeatPlanRef.current = null
+    setRepeatSession(null)
     const keys = mushafPage.verses.map((v) => v.verseKey)
     const first = keys.shift()!
     pageQueueRef.current = keys
@@ -368,7 +491,16 @@ export function App() {
     return snippetAudioRef.current
   }
 
+  /** Drop any running page/repeat queue before a one-off snippet takes over the player. */
+  const clearQueue = () => {
+    pageQueueRef.current = []
+    repeatPlanRef.current = null
+    setRepeatSession(null)
+    setIsPlayingPage(false)
+  }
+
   const handleWordClick = async (verseKey: string, wordPosition: number, plainWord: string) => {
+    clearQueue()
     if (audioRef.current && isPlaying) {
       audioRef.current.pause()
       setIsPlaying(false)
@@ -388,6 +520,7 @@ export function App() {
   }
 
   const handlePlayAyah = async (verseKey: string) => {
+    clearQueue()
     if (audioRef.current && isPlaying) {
       audioRef.current.pause()
       setIsPlaying(false)
@@ -489,6 +622,7 @@ export function App() {
   )
 
   const handleSelectSurah = (id: number) => {
+    setShowHome(false)
     if (id !== currentSurahId) {
       loadSurah(id, true)
     }
@@ -506,8 +640,10 @@ export function App() {
 
   const handleSelectPage = (pageNumber: number) => {
     const clamped = Math.min(604, Math.max(1, pageNumber))
+    setShowHome(false)
+    // Only show the skeleton if the page fetch effect will actually re-run
+    if (clamped !== currentPageNumber || viewMode !== 'mushaf') setPageLoading(true)
     setViewMode('mushaf')
-    setPageLoading(true)
     setError(null)
     setCurrentPageNumber(clamped)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -572,16 +708,197 @@ export function App() {
     setBookmarks((prev) => prev.filter((b) => b.verseKey !== verseKey))
   }
 
-  const handleGoToBookmark = (item: BookmarkItem) => {
-    setViewMode('ayah')
-    if (item.surahId === currentSurahId) {
-      const el = document.getElementById(`ayah-${item.ayahNumber}`)
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    } else {
-      pendingScrollAyahRef.current = item.ayahNumber
-      loadSurah(item.surahId, false)
+  const flashVerse = useCallback((verseKey: string) => {
+    setFocusVerseKey(verseKey)
+    if (focusTimerRef.current !== null) window.clearTimeout(focusTimerRef.current)
+    focusTimerRef.current = window.setTimeout(() => {
+      setFocusVerseKey(null)
+      focusTimerRef.current = null
+    }, 2600)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (focusTimerRef.current !== null) window.clearTimeout(focusTimerRef.current)
     }
+  }, [])
+
+  /** Open the reader at a specific surah/ayah, in the given (or current) reading mode. */
+  const goToVerse = useCallback(
+    (surahId: number, ayahNumber = 1, mode: ViewMode = viewModeRef.current, flash = true) => {
+      const verseKey = `${surahId}:${ayahNumber}`
+      setShowHome(false)
+      setError(null)
+      stopSnippetAudio()
+
+      if (mode === 'mushaf') {
+        if (surahId !== currentSurahId) loadSurah(surahId, false)
+        fetchVersePage(verseKey)
+          .catch(() => fetchSurahFirstPage(surahId))
+          .then((page) => {
+            if (page !== currentPageRef.current || viewModeRef.current !== 'mushaf') {
+              setPageLoading(true)
+            }
+            setViewMode('mushaf')
+            setCurrentPageNumber(page)
+            if (flash) flashVerse(verseKey)
+            else window.scrollTo({ top: 0, behavior: 'smooth' })
+          })
+        return
+      }
+
+      setViewMode('ayah')
+      if (surahId === currentSurahId && !loading && ayahs.length > 0) {
+        // Wait for the reader to mount (it may be coming back from the home page)
+        window.setTimeout(() => {
+          document
+            .getElementById(`ayah-${ayahNumber}`)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        }, 60)
+      } else {
+        pendingScrollAyahRef.current = ayahNumber
+        loadSurah(surahId, false)
+      }
+      if (flash) flashVerse(verseKey)
+    },
+    [currentSurahId, loading, ayahs.length, loadSurah, stopSnippetAudio, flashVerse],
+  )
+
+  const handleGoToBookmark = (item: BookmarkItem) => {
+    goToVerse(item.surahId, item.ayahNumber)
   }
+
+  const handleResumeRecent = (item: RecentReadItem) => {
+    goToVerse(item.surahId, item.ayahNumber, item.viewMode, false)
+  }
+
+  const handleRemoveRecent = (surahId: number) => {
+    setRecent((prev) => prev.filter((r) => r.surahId !== surahId))
+  }
+
+  // Track reading position — Ayat mode: topmost ayah in the upper part of the viewport
+  useEffect(() => {
+    if (showHome || viewMode !== 'ayah' || loading || ayahs.length === 0) return
+    const surahId = Number(ayahs[0].verseKey.split(':')[0])
+    const visible = new Set<number>()
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const n = Number((entry.target as HTMLElement).id.slice('ayah-'.length))
+          if (entry.isIntersecting) visible.add(n)
+          else visible.delete(n)
+        }
+        if (visible.size > 0) {
+          setAyahReadingPos({ surahId, ayahNumber: Math.min(...visible) })
+        }
+      },
+      { rootMargin: '-72px 0px -45% 0px' },
+    )
+    document.querySelectorAll('article[id^="ayah-"]').forEach((el) => observer.observe(el))
+    return () => observer.disconnect()
+  }, [showHome, viewMode, loading, ayahs])
+
+  // Current reading position — Mushaf mode uses the first verse on the open page
+  const readingPos = useMemo((): {
+    surahId: number
+    ayahNumber: number
+    pageNumber?: number
+    viewMode: ViewMode
+  } | null => {
+    if (viewMode === 'mushaf') {
+      const first = !pageLoading ? mushafPage?.verses[0] : undefined
+      if (!first || !mushafPage) return null
+      const [surahId, ayahNumber] = first.verseKey.split(':').map(Number)
+      return { surahId, ayahNumber, pageNumber: mushafPage.pageNumber, viewMode: 'mushaf' }
+    }
+    return ayahReadingPos ? { ...ayahReadingPos, viewMode: 'ayah' } : null
+  }, [viewMode, pageLoading, mushafPage, ayahReadingPos])
+
+  // Debounced upsert into recent history (one entry per surah, newest first)
+  useEffect(() => {
+    if (!readingPos) return
+    const id = window.setTimeout(
+      () => {
+        const surahName =
+          surahs.find((s) => s.id === readingPos.surahId)?.nameSimple ??
+          `Surah ${readingPos.surahId}`
+        setRecent((prev) => {
+          const head = prev[0]
+          if (
+            head &&
+            head.surahId === readingPos.surahId &&
+            head.ayahNumber === readingPos.ayahNumber &&
+            head.viewMode === readingPos.viewMode &&
+            head.pageNumber === readingPos.pageNumber
+          ) {
+            return prev
+          }
+          const item: RecentReadItem = {
+            ...readingPos,
+            surahName,
+            verseKey: `${readingPos.surahId}:${readingPos.ayahNumber}`,
+            updatedAt: Date.now(),
+          }
+          return [item, ...prev.filter((r) => r.surahId !== item.surahId)].slice(0, RECENT_MAX)
+        })
+      },
+      showHome ? 0 : 1500,
+    )
+    return () => window.clearTimeout(id)
+  }, [readingPos, surahs, showHome])
+
+  // Count a Mushaf page as read once the reader stays on it for a few seconds
+  const readingPage = readingPos
+    ? (readingPos.pageNumber ?? pageOfVerse(readingPos.surahId, readingPos.ayahNumber))
+    : null
+  useEffect(() => {
+    if (showHome || readingPage === null) return
+    const id = window.setTimeout(() => setProgress((p) => markPageRead(p, readingPage)), 8000)
+    return () => window.clearTimeout(id)
+  }, [readingPage, showHome])
+
+  // Load transliteration for the open surah when enabled
+  useEffect(() => {
+    if (!transliterationEnabled || viewMode !== 'ayah') return
+    let cancelled = false
+    fetchSurahTransliteration(currentSurahId)
+      .then((lines) => {
+        if (!cancelled) setTranslit({ surahId: currentSurahId, lines })
+      })
+      .catch(() => {
+        // Transliteration is optional; fail quietly
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [transliterationEnabled, viewMode, currentSurahId])
+
+  // Keep the screen awake while reading (re-acquired when the tab becomes visible again)
+  useEffect(() => {
+    if (!keepAwake || showHome || !('wakeLock' in navigator)) return
+    let sentinel: WakeLockSentinel | null = null
+    let cancelled = false
+    const acquire = async () => {
+      if (document.visibilityState !== 'visible') return
+      try {
+        const lock = await navigator.wakeLock.request('screen')
+        if (cancelled) void lock.release()
+        else sentinel = lock
+      } catch {
+        // Not allowed (battery saver, iframe, etc.) — ignore
+      }
+    }
+    void acquire()
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') void acquire()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', onVisibility)
+      void sentinel?.release().catch(() => {})
+    }
+  }, [keepAwake, showHome])
 
   const handleCopyAyah = async (ayah: AyahData) => {
     const surahLabel = currentSurah?.nameSimple ?? `Surah ${currentSurahId}`
@@ -611,7 +928,8 @@ export function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#1A1D1B] dark:bg-night-canvas dark:text-night-ink">
-      {/* Top Navigation */}
+      {/* Top Navigation (reader only — the home page has its own slim icon row) */}
+      {!showHome && (
       <header className="sticky top-0 z-20 pt-[env(safe-area-inset-top)] border-b border-stone-200/80 dark:border-night-border/90 bg-[#FAF8F5]/92 dark:bg-night-canvas/90 backdrop-blur-md">
         <div className="max-w-4xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
           {/* Left: Brand + Surah/Page Picker Trigger */}
@@ -722,7 +1040,10 @@ export function App() {
               onClick={() => setTajweedGuideOpen(true)}
               aria-label={t.tajweedGuideBtn}
               title={t.tajweedGuideBtn}
-              className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200/90 dark:border-night-border dark:bg-night-surface/60 text-stone-600 dark:text-night-body hover:bg-stone-200/50 dark:hover:bg-night-hover transition-colors"
+              className={`inline-flex items-center justify-center w-11 h-11 rounded-xl border transition-colors ${tajweedEnabled || waqafEnabled
+                ? 'border-[#0F5132]/30 dark:border-jade/35 bg-[#0F5132]/8 dark:bg-jade-fill/18 text-[#0F5132] dark:text-jade-soft hover:bg-[#0F5132]/15 dark:hover:bg-jade-fill/28'
+                : 'border-stone-200/90 dark:border-night-border dark:bg-night-surface/60 text-stone-600 dark:text-night-body hover:bg-stone-200/50 dark:hover:bg-night-hover'
+                }`}
             >
               <BookOpen className="w-4 h-4" />
             </button>
@@ -802,16 +1123,31 @@ export function App() {
           </div>
         </div>
       </header>
+      )}
 
       {showHome ? (
-        <main className="flex-1 w-full pb-16">
+        <main className="flex-1 w-full">
           <HomePage
             uiLang={uiLang}
             prayerPrefs={prayerPrefs}
-            lastSurahName={currentSurah?.nameSimple}
-            lastPageNumber={currentPageNumber}
+            surahs={surahs}
+            recent={recent}
+            bookmarksCount={bookmarks.length}
+            darkMode={darkMode}
+            playingAyahKey={playingAyahKey}
             onReadQuran={() => setShowHome(false)}
+            onGoToVerse={(surahId, ayah) => goToVerse(surahId, ayah ?? 1, viewMode, ayah !== undefined)}
+            onResumeRecent={handleResumeRecent}
+            onRemoveRecent={handleRemoveRecent}
+            onPlayAyah={handlePlayAyah}
+            onOpenSurahSheet={() => setSurahSheetOpen(true)}
             onOpenPrayerTimes={() => setPrayerSheetOpen(true)}
+            onOpenBookmarks={() => setBookmarksSheetOpen(true)}
+            onOpenSettings={() => setSettingsSheetOpen(true)}
+            onToggleDarkMode={() => setDarkMode((d) => !d)}
+            onToggleLang={() => setUiLang((l) => (l === 'en' ? 'ms' : 'en'))}
+            progress={progress}
+            onOpenGoals={() => setGoalSheetOpen(true)}
           />
         </main>
       ) : (
@@ -904,7 +1240,10 @@ export function App() {
                 bookmarkedKeys={bookmarkedKeys}
                 activeWordKey={activeWord?.key ?? null}
                 playingAyahKey={playingAyahKey}
+                focusVerseKey={focusVerseKey}
                 isPlayingPage={isPlayingPage}
+                onOpenTafsir={setTafsirVerseKey}
+                onRepeat={setRepeatOriginKey}
                 onWordClick={handleWordClick}
                 onPlayAyah={handlePlayAyah}
                 onTogglePlayPage={handleTogglePlayPage}
@@ -913,12 +1252,6 @@ export function App() {
                   stopSnippetAudio()
                   handleSelectPage(p)
                 }}
-              />
-              <TajweedLegend
-                tajweedEnabled={tajweedEnabled}
-                waqafEnabled={waqafEnabled}
-                uiLang={uiLang}
-                onOpenGuide={() => setTajweedGuideOpen(true)}
               />
             </>
           ) : (
@@ -966,7 +1299,10 @@ export function App() {
                   <article
                     key={ayah.number}
                     id={`ayah-${ayah.number}`}
-                    className="py-6 sm:py-7 first:pt-2 scroll-mt-20"
+                    className={`py-6 sm:py-7 first:pt-2 scroll-mt-20 rounded-xl transition-[background-color,box-shadow] duration-700 ${focusVerseKey === ayah.verseKey
+                      ? 'bg-amber-300/15 dark:bg-gold-accent/10 shadow-[0_0_0_12px_rgba(252,211,77,0.15)] dark:shadow-[0_0_0_12px_rgba(201,162,74,0.1)]'
+                      : ''
+                      }`}
                   >
                     <div className="flex items-center justify-between gap-2 mb-3">
                       <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-medium bg-stone-200/70 dark:bg-night-card dark:border dark:border-night-border text-stone-700 dark:text-night-muted tabular-nums">
@@ -991,6 +1327,29 @@ export function App() {
                             }`}
                         >
                           <Volume2 className="w-4 h-4" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setTafsirVerseKey(ayah.verseKey)}
+                          aria-label={t.tafsirBtn(ayah.verseKey)}
+                          title={t.tafsirBtn(ayah.verseKey)}
+                          className="inline-flex items-center justify-center w-11 h-11 rounded-xl text-stone-400 dark:text-night-subtle hover:text-[#0F5132] dark:hover:text-jade hover:bg-stone-200/50 dark:hover:bg-night-hover transition-colors"
+                        >
+                          <BookText className="w-4 h-4" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setRepeatOriginKey(ayah.verseKey)}
+                          aria-label={t.repeatBtn(ayah.verseKey)}
+                          title={t.repeatBtn(ayah.verseKey)}
+                          className={`inline-flex items-center justify-center w-11 h-11 rounded-xl transition-colors ${repeatSession && repeatSession.plan.surahId === currentSurahId && ayah.number >= repeatSession.plan.fromAyah && ayah.number <= repeatSession.plan.toAyah
+                            ? 'text-[#0F5132] dark:text-jade bg-[#0F5132]/10 dark:bg-jade-fill/20'
+                            : 'text-stone-400 dark:text-night-subtle hover:text-[#0F5132] dark:hover:text-jade hover:bg-stone-200/50 dark:hover:bg-night-hover'
+                            }`}
+                        >
+                          <Repeat className="w-4 h-4" />
                         </button>
 
                         <button
@@ -1051,6 +1410,11 @@ export function App() {
                       />
                     </p>
 
+                    {transliterationEnabled && translit?.surahId === currentSurahId && translit.lines[ayah.number - 1] && (
+                      <p className="mt-3 text-[14px] italic leading-relaxed text-[#0F5132]/80 dark:text-jade-soft/80 max-w-2xl">
+                        {translit.lines[ayah.number - 1]}
+                      </p>
+                    )}
                     {(translationLang === 'ms' || translationLang === 'both') && ayah.malay && (
                       <p className="mt-4 text-[15px] leading-relaxed text-stone-700 dark:text-night-body max-w-2xl">
                         {ayah.malay}
@@ -1065,13 +1429,6 @@ export function App() {
                 )
               })}
             </div>
-
-            <TajweedLegend
-              tajweedEnabled={tajweedEnabled}
-              waqafEnabled={waqafEnabled}
-              uiLang={uiLang}
-              onOpenGuide={() => setTajweedGuideOpen(true)}
-            />
           </div>
         )}
 
@@ -1128,9 +1485,11 @@ export function App() {
         <div
           role="region"
           aria-label={t.wordHelperRegionAria}
-          className={`fixed inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-auto sm:max-w-xl z-25 px-3.5 py-2.5 rounded-2xl border border-[#0F5132]/30 dark:border-jade/35 bg-[#FAF8F5]/96 dark:bg-night-surface/96 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.14)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.48)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 animate-sheet-up ${hasAudioSession
-            ? 'bottom-[calc(8.75rem+env(safe-area-inset-bottom))] md:bottom-24'
-            : 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-5'
+          className={`fixed inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-auto sm:max-w-xl z-25 px-3.5 py-2.5 rounded-2xl border border-[#0F5132]/30 dark:border-jade/35 bg-[#FAF8F5]/96 dark:bg-night-surface/96 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.14)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.48)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 animate-sheet-up ${showHome
+            ? 'bottom-[calc(1rem+env(safe-area-inset-bottom))] md:bottom-5'
+            : hasAudioSession
+              ? 'bottom-[calc(8.75rem+env(safe-area-inset-bottom))] md:bottom-24'
+              : 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-5'
             }`}
         >
           <div className="flex items-center justify-between gap-2 min-w-0">
@@ -1147,6 +1506,22 @@ export function App() {
                     {activeWord.verseKey}
                   </span>
                 </>
+              ) : repeatSession ? (
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-700 dark:text-night-body tabular-nums">
+                  <Repeat className="w-3.5 h-3.5 text-[#0F5132] dark:text-jade shrink-0" />
+                  <span className="truncate">
+                    {t.repeatProgress(
+                      repeatSession.plan.fromAyah === repeatSession.plan.toAyah
+                        ? `${repeatSession.plan.surahId}:${repeatSession.plan.fromAyah}`
+                        : `${repeatSession.plan.surahId}:${repeatSession.plan.fromAyah}–${repeatSession.plan.toAyah}`,
+                      repeatSession.played,
+                      repeatSession.total,
+                    )}
+                  </span>
+                  {playingAyahKey && (
+                    <span className="text-[11px] text-stone-500 dark:text-night-muted shrink-0">· {playingAyahKey}</span>
+                  )}
+                </span>
               ) : (
                 <span className="text-xs font-medium text-stone-700 dark:text-night-body tabular-nums">
                   {t.playingAyahLabel(playingAyahKey ?? '')}
@@ -1176,6 +1551,15 @@ export function App() {
                 {t.repeatWord}
               </button>
             )}
+            {repeatSession && !activeWord ? (
+              <button
+                type="button"
+                onClick={stopSnippetAudio}
+                className="flex-1 sm:flex-initial min-h-[42px] sm:min-h-[38px] px-4 rounded-xl bg-[#0F5132] dark:bg-jade-fill text-white text-xs font-semibold hover:bg-[#0B3D26] dark:hover:bg-jade-fill-hover transition-colors"
+              >
+                {t.repeatStop}
+              </button>
+            ) : (
             <button
               type="button"
               onClick={() => handlePlayAyah(activeWord?.verseKey ?? playingAyahKey ?? '1:1')}
@@ -1188,6 +1572,7 @@ export function App() {
                   : t.playAyahBtn}
               </span>
             </button>
+            )}
             <button
               type="button"
               onClick={stopSnippetAudio}
@@ -1200,7 +1585,8 @@ export function App() {
         </div>
       )}
 
-      {/* Thumb-First Mobile Dock + Desktop Floating Audio Player */}
+      {/* Thumb-First Mobile Dock + Desktop Floating Audio Player (reader only) */}
+      {!showHome && (
       <AudioDock
         isPlaying={isPlaying}
         audioLoading={audioLoading}
@@ -1217,6 +1603,7 @@ export function App() {
         onChangeViewMode={handleChangeViewMode}
         onOpenSettings={() => setSettingsSheetOpen(true)}
       />
+      )}
 
       {/* Bottom Sheets / Dialogs */}
       <SurahSheet
@@ -1262,6 +1649,11 @@ export function App() {
         waqafEnabled={waqafEnabled}
         onChangeWaqafEnabled={setWaqafEnabled}
         onOpenTajweedGuide={() => setTajweedGuideOpen(true)}
+        transliterationEnabled={transliterationEnabled}
+        onChangeTransliterationEnabled={setTransliterationEnabled}
+        keepAwake={keepAwake}
+        onChangeKeepAwake={setKeepAwake}
+        onOpenGoals={() => setGoalSheetOpen(true)}
       />
 
       <PrayerTimesSheet
@@ -1278,6 +1670,35 @@ export function App() {
         uiLang={uiLang}
         playingAyahKey={playingAyahKey}
         onPlayExample={handlePlayAyah}
+      />
+
+      <TafsirSheet
+        open={tafsirVerseKey !== null}
+        onClose={() => setTafsirVerseKey(null)}
+        verseKey={tafsirVerseKey}
+        surahs={surahs}
+        uiLang={uiLang}
+        tafsirId={tafsirId}
+        onChangeTafsirId={setTafsirId}
+        onChangeVerse={setTafsirVerseKey}
+      />
+
+      <RepeatSheet
+        open={repeatOriginKey !== null}
+        onClose={() => setRepeatOriginKey(null)}
+        originVerseKey={repeatOriginKey}
+        surahs={surahs}
+        uiLang={uiLang}
+        onStart={startRepeat}
+      />
+
+      <GoalSheet
+        open={goalSheetOpen}
+        onClose={() => setGoalSheetOpen(false)}
+        uiLang={uiLang}
+        progress={progress}
+        onChangeGoal={(n) => setProgress((p) => ({ ...p, goalPagesPerDay: n }))}
+        onNewKhatam={(completed) => setProgress((p) => startNewKhatam(p, completed))}
       />
     </div>
   )

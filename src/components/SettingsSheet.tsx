@@ -34,6 +34,49 @@ interface SettingsSheetProps {
   waqafEnabled: boolean
   onChangeWaqafEnabled: (enabled: boolean) => void
   onOpenTajweedGuide: () => void
+  transliterationEnabled: boolean
+  onChangeTransliterationEnabled: (enabled: boolean) => void
+  keepAwake: boolean
+  onChangeKeepAwake: (enabled: boolean) => void
+  onOpenGoals: () => void
+}
+
+function SwitchRow({
+  checked,
+  onToggle,
+  title,
+  desc,
+}: {
+  checked: boolean
+  onToggle: () => void
+  title: string
+  desc: string
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={onToggle}
+      className="w-full min-h-[54px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-stone-100/70 dark:hover:bg-night-hover/70 transition-colors"
+    >
+      <div className="min-w-0">
+        <div className="text-sm font-medium text-stone-900 dark:text-night-ink">{title}</div>
+        <div className="text-[11px] text-stone-500 dark:text-night-muted">{desc}</div>
+      </div>
+      <span
+        className={`inline-flex w-10 h-6 rounded-full p-0.5 transition-colors shrink-0 ${
+          checked ? 'bg-[#0F5132] dark:bg-jade-fill' : 'bg-stone-300 dark:bg-night-border'
+        }`}
+      >
+        <span
+          className={`w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+            checked ? 'translate-x-4' : 'translate-x-0'
+          }`}
+        />
+      </span>
+    </button>
+  )
 }
 
 export function SettingsSheet({
@@ -58,6 +101,11 @@ export function SettingsSheet({
   waqafEnabled,
   onChangeWaqafEnabled,
   onOpenTajweedGuide,
+  transliterationEnabled,
+  onChangeTransliterationEnabled,
+  keepAwake,
+  onChangeKeepAwake,
+  onOpenGoals,
 }: SettingsSheetProps) {
   const t = getUiStrings(uiLang)
   const [offlineCount, setOfflineCount] = useState(0)
@@ -348,6 +396,38 @@ export function SettingsSheet({
                 <BookOpen className="w-4 h-4 shrink-0" />
                 <span>{t.openTajweedGuide}</span>
               </span>
+              <span className="text-[11px] font-medium opacity-80">→</span>
+            </button>
+          </div>
+        </section>
+
+        {/* Reading aids */}
+        <section>
+          <h3 className="text-xs font-semibold text-stone-500 dark:text-night-muted mb-2">
+            {t.readingAidsHeading}
+          </h3>
+          <div className="divide-y divide-stone-200/70 dark:divide-night-divider rounded-xl border border-stone-200 dark:border-night-border bg-white/80 dark:bg-night-card overflow-hidden">
+            <SwitchRow
+              checked={transliterationEnabled}
+              onToggle={() => onChangeTransliterationEnabled(!transliterationEnabled)}
+              title={t.transliterationTitle}
+              desc={t.transliterationDesc}
+            />
+            <SwitchRow
+              checked={keepAwake}
+              onToggle={() => onChangeKeepAwake(!keepAwake)}
+              title={t.keepAwakeTitle}
+              desc={t.keepAwakeDesc}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                onClose()
+                onOpenGoals()
+              }}
+              className="w-full min-h-[48px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left text-[#0F5132] dark:text-jade-soft hover:bg-[#0F5132]/8 dark:hover:bg-jade-fill/15 transition-colors"
+            >
+              <span className="text-xs font-semibold">{t.goalTitle}</span>
               <span className="text-[11px] font-medium opacity-80">→</span>
             </button>
           </div>

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Bookmark, Volume2, Play, Pause, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Bookmark, Volume2, Play, Pause, X, BookText, Repeat } from 'lucide-react'
 import {
   BISMILLAH_TEXT,
   type AyahData,
@@ -27,12 +27,16 @@ interface MushafPageViewProps {
   bookmarkedKeys: Set<string>
   activeWordKey?: string | null
   playingAyahKey?: string | null
+  /** Verse to scroll to and briefly highlight (e.g. after a search jump). */
+  focusVerseKey?: string | null
   isPlayingPage?: boolean
   onWordClick: (verseKey: string, wordPosition: number, plainWord: string) => void
   onPlayAyah: (verseKey: string) => void
   onTogglePlayPage: () => void
   onToggleBookmark: (ayah: AyahData, surahId: number, surahName: string) => void
   onChangePage: (pageNumber: number) => void
+  onOpenTafsir?: (verseKey: string) => void
+  onRepeat?: (verseKey: string) => void
 }
 
 type WaqafGroup = {
@@ -71,14 +75,45 @@ export function MushafPageView({
   bookmarkedKeys,
   activeWordKey,
   playingAyahKey,
+  focusVerseKey = null,
   isPlayingPage = false,
   onWordClick,
   onPlayAyah,
   onTogglePlayPage,
   onToggleBookmark,
   onChangePage,
+  onOpenTafsir,
+  onRepeat,
 }: MushafPageViewProps) {
   const t = getUiStrings(uiLang)
+  const iconBtnClass =
+    'inline-flex items-center justify-center w-10 h-10 rounded-xl transition-colors text-stone-400 dark:text-night-subtle hover:text-[#0F5132] dark:hover:text-jade hover:bg-stone-200/50 dark:hover:bg-night-hover'
+  const renderStudyButtons = (verseKey: string) => (
+    <>
+      {onOpenTafsir && (
+        <button
+          type="button"
+          onClick={() => onOpenTafsir(verseKey)}
+          aria-label={t.tafsirBtn(verseKey)}
+          title={t.tafsirBtn(verseKey)}
+          className={iconBtnClass}
+        >
+          <BookText className="w-4 h-4" />
+        </button>
+      )}
+      {onRepeat && (
+        <button
+          type="button"
+          onClick={() => onRepeat(verseKey)}
+          aria-label={t.repeatBtn(verseKey)}
+          title={t.repeatBtn(verseKey)}
+          className={iconBtnClass}
+        >
+          <Repeat className="w-4 h-4" />
+        </button>
+      )}
+    </>
+  )
   const showTranslations = translationLang !== 'off'
   const [pageTab, setPageTab] = useState<'ayah' | 'translation'>('ayah')
   const [peekVerseKey, setPeekVerseKey] = useState<string | null>(null)
@@ -99,6 +134,19 @@ export function MushafPageView({
     const el = document.getElementById(`mushaf-trans-${playingAyahKey}`)
     el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [playingAyahKey])
+
+  // Scroll the focused verse into view (pick the visible layout: mobile or desktop)
+  useEffect(() => {
+    if (!focusVerseKey) return
+    const id = requestAnimationFrame(() => {
+      const candidates = document.querySelectorAll<HTMLElement>(
+        `[data-verse-key="${focusVerseKey}"]`,
+      )
+      const visible = Array.from(candidates).find((el) => el.offsetParent !== null)
+      visible?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    })
+    return () => cancelAnimationFrame(id)
+  }, [focusVerseKey, pageData.pageNumber])
 
   // Precompute Waqaf spans per verse on this page
   const waqafByVerse = new Map<string, ReturnType<typeof getWaqafSpansForWords>>()
@@ -154,6 +202,7 @@ export function MushafPageView({
     const wordKey = `${w.verseKey}:${w.position}`
     const isActiveWord = activeWordKey === wordKey
     const isPlayingAyah = playingAyahKey === w.verseKey
+    const isFocused = focusVerseKey === w.verseKey
     const html =
       tajweedEnabled && w.tajweedHtml ? normalizeTajweedHtml(w.tajweedHtml) : null
 
@@ -163,12 +212,15 @@ export function MushafPageView({
         type="button"
         onClick={() => onWordClick(w.verseKey, w.position, w.textUthmani)}
         title={t.wordClickTitle}
+        data-verse-key={w.verseKey}
         className={`inline p-0 m-0 border-0 bg-transparent font-inherit text-inherit leading-normal cursor-pointer rounded-sm transition-colors hover:bg-amber-500/15 dark:hover:bg-gold-accent/15 ${
           isActiveWord
             ? 'bg-amber-400/30 dark:bg-gold-accent/25 underline decoration-2 decoration-amber-600 dark:decoration-gold-bright underline-offset-4'
             : isPlayingAyah
               ? 'bg-[#0F5132]/10 dark:bg-jade-fill/22'
-              : ''
+              : isFocused
+                ? 'bg-amber-300/35 dark:bg-gold-accent/25'
+                : ''
         }`}
         {...(html
           ? { dangerouslySetInnerHTML: { __html: html } }
@@ -475,6 +527,7 @@ export function MushafPageView({
                       >
                         <Volume2 className="w-4 h-4" />
                       </button>
+                      {renderStudyButtons(v.verseKey)}
                       <button
                         type="button"
                         onClick={() => onToggleBookmark(v, surahId, surahName)}
@@ -545,6 +598,7 @@ export function MushafPageView({
             <span className="text-xs font-semibold text-[#0F5132] dark:text-jade-soft tabular-nums">
               {peekVerse.verseKey}
             </span>
+            <div className="ml-auto flex items-center -my-1">{renderStudyButtons(peekVerse.verseKey)}</div>
             <button
               type="button"
               onClick={() => setPeekVerseKey(null)}

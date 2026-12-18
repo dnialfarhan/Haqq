@@ -1,7 +1,14 @@
-import { QARIS, type BookmarkItem, type ReaderPreferences } from '../types/quran'
+import {
+  QARIS,
+  type BookmarkItem,
+  type ReaderPreferences,
+  type RecentReadItem,
+} from '../types/quran'
 
 const PREFS_KEY = 'haqq_prefs_v1'
 const BOOKMARKS_KEY = 'haqq_bookmarks_v1'
+const RECENT_KEY = 'haqq_recent_v1'
+export const RECENT_MAX = 5
 
 export function loadPreferences(): ReaderPreferences {
   const systemPrefersDark =
@@ -20,6 +27,9 @@ export function loadPreferences(): ReaderPreferences {
     tajweedEnabled: true,
     waqafEnabled: true,
     readingTheme: 'vanilla',
+    transliterationEnabled: false,
+    keepAwake: true,
+    tafsirId: 169,
   }
 
   try {
@@ -58,6 +68,12 @@ export function loadPreferences(): ReaderPreferences {
           ? parsed.waqafEnabled
           : defaults.waqafEnabled,
       readingTheme: parsed.readingTheme === 'mushaf' ? 'mushaf' : 'vanilla',
+      transliterationEnabled:
+        typeof parsed.transliterationEnabled === 'boolean'
+          ? parsed.transliterationEnabled
+          : defaults.transliterationEnabled,
+      keepAwake: typeof parsed.keepAwake === 'boolean' ? parsed.keepAwake : defaults.keepAwake,
+      tafsirId: typeof parsed.tafsirId === 'number' ? parsed.tafsirId : defaults.tafsirId,
     }
   } catch {
     return defaults
@@ -86,6 +102,34 @@ export function loadBookmarks(): BookmarkItem[] {
 export function saveBookmarks(items: BookmarkItem[]): void {
   try {
     localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(items))
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadRecent(): RecentReadItem[] {
+  try {
+    const raw = localStorage.getItem(RECENT_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed
+      .filter(
+        (r): r is RecentReadItem =>
+          r &&
+          typeof r.surahId === 'number' &&
+          typeof r.ayahNumber === 'number' &&
+          typeof r.verseKey === 'string',
+      )
+      .slice(0, RECENT_MAX)
+  } catch {
+    return []
+  }
+}
+
+export function saveRecent(items: RecentReadItem[]): void {
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(items.slice(0, RECENT_MAX)))
   } catch {
     // Ignore storage errors
   }
