@@ -88,12 +88,55 @@ export async function unsubscribeFromPushNotifications(): Promise<void> {
   }
 }
 
-export async function showLocalTestNotification(): Promise<void> {
-  if (!('Notification' in window) || Notification.permission !== 'granted') return
-  const registration = await navigator.serviceWorker.ready
-  await registration.showNotification('Haqq — Azan Test', {
-    body: 'Prayer notifications are active for your selected zone.',
+/** Re-send current prefs to the push server so zone/prayer/reminder changes take effect. */
+export async function syncPushSubscription(prefs: PrayerNotificationPrefs): Promise<void> {
+  if (!PUSH_API_URL || !VAPID_PUBLIC_KEY || !isPushSupported()) return
+  if (Notification.permission !== 'granted') return
+  try {
+    const registration = await navigator.serviceWorker.ready
+    const subscription = await registration.pushManager.getSubscription()
+    if (!subscription) return
+    await fetch(`${PUSH_API_URL.replace(/\/$/, '')}/subscribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        subscription: subscription.toJSON(),
+        zoneCode: prefs.zoneCode,
+        prayers: prefs.prayers,
+        reminderMinutes: prefs.reminderMinutes,
+      }),
+    })
+  } catch {
+    // ignore network errors; next sync will retry
+  }
+}
+
+export async function showPrayerNotification(title: string, body: string, tag: string): Promise<boolean> {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return false
+  const options: NotificationOptions = {
+    body,
     icon: '/Haqq/favicon.svg',
-    tag: 'haqq-azan-test',
-  })
+    badge: '/Haqq/favicon.svg',
+    tag,
+    data: { url: '/Haqq/' },
+  }
+  try {
+    if ('serviceWorker' in navigator) {
+      const registration = await navigator.serviceWorker.ready
+      await registration.showNotification(title, options)
+    } else {
+      new Notification(title, options)
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function showLocalTestNotification(): Promise<void> {
+  await showPrayerNotification(
+    'Haqq — Azan Test',
+    'Prayer notifications are active for your selected zone.',
+    'haqq-azan-test',
+  )
 }

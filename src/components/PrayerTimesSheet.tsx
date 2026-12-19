@@ -17,6 +17,7 @@ import {
   isPushSupported,
   showLocalTestNotification,
   subscribeToPushNotifications,
+  syncPushSubscription,
   unsubscribeFromPushNotifications,
 } from '../services/pushService'
 
@@ -62,10 +63,14 @@ export function PrayerTimesSheet({
   const nextPrayer = times ? getNextPrayer(times) : null
   const currentZone = getZoneByCode(prefs.zoneCode)
 
-  const handleZoneChange = (zoneCode: string) => {
-    const next: PrayerNotificationPrefs = { ...prefs, zoneCode, useGeolocation: false }
+  const applyPrefs = (next: PrayerNotificationPrefs) => {
     savePrayerPrefs(next)
     onUpdatePrefs(next)
+    if (next.enabled) void syncPushSubscription(next)
+  }
+
+  const handleZoneChange = (zoneCode: string) => {
+    applyPrefs({ ...prefs, zoneCode, useGeolocation: false })
   }
 
   const handleUseGps = () => {
@@ -81,8 +86,7 @@ export function PrayerTimesSheet({
           useGeolocation: true,
           coords: { lat: pos.coords.latitude, lng: pos.coords.longitude },
         }
-        savePrayerPrefs(next)
-        onUpdatePrefs(next)
+        applyPrefs(next)
         setStatusMsg(t.prayerStatusGpsOk)
         setBusy(false)
       },
@@ -124,8 +128,7 @@ export function PrayerTimesSheet({
         [prayer]: !prefs.prayers[prayer],
       },
     }
-    savePrayerPrefs(next)
-    onUpdatePrefs(next)
+    applyPrefs(next)
   }
 
   return (

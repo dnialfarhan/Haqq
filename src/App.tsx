@@ -62,6 +62,7 @@ import { SettingsSheet } from './components/SettingsSheet'
 import { PrayerTimesSheet } from './components/PrayerTimesSheet'
 import { HomePage } from './components/HomePage'
 import { loadPrayerPrefs, type PrayerNotificationPrefs } from './services/prayerService'
+import { usePrayerNotifications } from './hooks/usePrayerNotifications'
 import { TajweedGuideSheet } from './components/TajweedGuideSheet'
 import { AudioDock } from './components/AudioDock'
 import { ReadingSkeleton } from './components/ReadingSkeleton'
@@ -130,6 +131,7 @@ export function App() {
   const [prayerSheetOpen, setPrayerSheetOpen] = useState(false)
   const [showHome, setShowHome] = useState(true)
   const [prayerPrefs, setPrayerPrefs] = useState<PrayerNotificationPrefs>(() => loadPrayerPrefs())
+  usePrayerNotifications(prayerPrefs)
   const [tajweedGuideOpen, setTajweedGuideOpen] = useState(false)
   const [tafsirVerseKey, setTafsirVerseKey] = useState<string | null>(null)
   const [repeatOriginKey, setRepeatOriginKey] = useState<string | null>(null)
