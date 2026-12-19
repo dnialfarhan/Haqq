@@ -13,6 +13,7 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-quran: "KFGQPC Uthmanic Script HAFS", "Amiri Quran", serif;
+  --font-jawi: "Noto Sans Arabic", system-ui, sans-serif;
 
   /* Night Sanctuary Dark Mode Surface & Text Palette */
   --color-night-canvas: #0D110F;
@@ -84,6 +85,10 @@
 
 .font-quran {
   font-family: var(--font-quran);
+}
+
+.font-jawi {
+  font-family: var(--font-jawi);
 }
 
 .tabular-nums {

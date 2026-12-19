@@ -61,8 +61,7 @@ import { BookmarksSheet } from './components/BookmarksSheet'
 import { SettingsSheet } from './components/SettingsSheet'
 import { PrayerTimesSheet } from './components/PrayerTimesSheet'
 import { HomePage } from './components/HomePage'
-import { loadPrayerPrefs, type PrayerNotificationPrefs } from './services/prayerService'
-import { usePrayerNotifications } from './hooks/usePrayerNotifications'
+import { loadPrayerPrefs, type PrayerPrefs } from './services/prayerService'
 import { TajweedGuideSheet } from './components/TajweedGuideSheet'
 import { AudioDock } from './components/AudioDock'
 import { ReadingSkeleton } from './components/ReadingSkeleton'
@@ -74,7 +73,7 @@ import { TafsirSheet } from './components/TafsirSheet'
 import { RepeatSheet } from './components/RepeatSheet'
 import { GoalSheet } from './components/GoalSheet'
 import { loadProgress, markPageRead, saveProgress, startNewKhatam } from './utils/progress'
-import { pageOfVerse } from './data/mushafPages'
+import { PAGE_STARTS, pageOfVerse } from './data/mushafPages'
 
 /** One pass over a memorisation range: each ayah repeated `perAyah` times. */
 function buildRepeatQueue(plan: RepeatPlan): string[] {
@@ -130,8 +129,7 @@ export function App() {
   const [settingsSheetOpen, setSettingsSheetOpen] = useState(false)
   const [prayerSheetOpen, setPrayerSheetOpen] = useState(false)
   const [showHome, setShowHome] = useState(true)
-  const [prayerPrefs, setPrayerPrefs] = useState<PrayerNotificationPrefs>(() => loadPrayerPrefs())
-  usePrayerNotifications(prayerPrefs)
+  const [prayerPrefs, setPrayerPrefs] = useState<PrayerPrefs>(() => loadPrayerPrefs())
   const [tajweedGuideOpen, setTajweedGuideOpen] = useState(false)
   const [tafsirVerseKey, setTafsirVerseKey] = useState<string | null>(null)
   const [repeatOriginKey, setRepeatOriginKey] = useState<string | null>(null)
@@ -1090,7 +1088,7 @@ export function App() {
               </button>
             )}
 
-            {/* Prayer Times & Azan Button */}
+            {/* Prayer Times Button */}
             <button
               type="button"
               onClick={() => setPrayerSheetOpen(true)}
@@ -1139,6 +1137,10 @@ export function App() {
             playingAyahKey={playingAyahKey}
             onReadQuran={() => setShowHome(false)}
             onGoToVerse={(surahId, ayah) => goToVerse(surahId, ayah ?? 1, viewMode, ayah !== undefined)}
+            onGoToPage={(page) => {
+              const start = PAGE_STARTS[page - 1]
+              goToVerse(Math.floor(start / 1000), start % 1000, 'mushaf', false)
+            }}
             onResumeRecent={handleResumeRecent}
             onRemoveRecent={handleRemoveRecent}
             onPlayAyah={handlePlayAyah}

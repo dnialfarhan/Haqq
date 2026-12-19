@@ -1,32 +1,24 @@
 import { useEffect, useState } from 'react'
-import { Bell, BellOff, MapPin, Navigation } from 'lucide-react'
+import { MapPin, Navigation } from 'lucide-react'
 import { BottomSheet } from './BottomSheet'
 import { MALAYSIA_ZONES, getZoneByCode } from '../data/malaysiaZones'
 import { getUiStrings } from '../i18n/translations'
 import type { UiLang } from '../types/quran'
 import {
   type DailyPrayerTimes,
-  type NotifiablePrayer,
-  type PrayerNotificationPrefs,
+  type PrayerPrefs,
   formatPrayerTime,
   getNextPrayer,
   getPrayerTimesForDate,
   savePrayerPrefs,
 } from '../services/prayerService'
-import {
-  isPushSupported,
-  showLocalTestNotification,
-  subscribeToPushNotifications,
-  syncPushSubscription,
-  unsubscribeFromPushNotifications,
-} from '../services/pushService'
 
 interface PrayerTimesSheetProps {
   open: boolean
   onClose: () => void
   uiLang: UiLang
-  prefs: PrayerNotificationPrefs
-  onUpdatePrefs: (next: PrayerNotificationPrefs) => void
+  prefs: PrayerPrefs
+  onUpdatePrefs: (next: PrayerPrefs) => void
 }
 
 export function PrayerTimesSheet({
@@ -37,13 +29,13 @@ export function PrayerTimesSheet({
   onUpdatePrefs,
 }: PrayerTimesSheetProps) {
   const t = getUiStrings(uiLang)
-  const prayerLabels: { key: NotifiablePrayer | 'sunrise'; label: string; notifiable: boolean }[] = [
-    { key: 'fajr', label: t.prayerNameFajr, notifiable: true },
-    { key: 'sunrise', label: t.prayerNameSunrise, notifiable: false },
-    { key: 'dhuhr', label: t.prayerNameDhuhr, notifiable: true },
-    { key: 'asr', label: t.prayerNameAsr, notifiable: true },
-    { key: 'maghrib', label: t.prayerNameMaghrib, notifiable: true },
-    { key: 'isha', label: t.prayerNameIsha, notifiable: true },
+  const prayerLabels: { key: 'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha'; label: string }[] = [
+    { key: 'fajr', label: t.prayerNameFajr },
+    { key: 'sunrise', label: t.prayerNameSunrise },
+    { key: 'dhuhr', label: t.prayerNameDhuhr },
+    { key: 'asr', label: t.prayerNameAsr },
+    { key: 'maghrib', label: t.prayerNameMaghrib },
+    { key: 'isha', label: t.prayerNameIsha },
   ]
   const [times, setTimes] = useState<DailyPrayerTimes | null>(null)
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
@@ -63,10 +55,9 @@ export function PrayerTimesSheet({
   const nextPrayer = times ? getNextPrayer(times) : null
   const currentZone = getZoneByCode(prefs.zoneCode)
 
-  const applyPrefs = (next: PrayerNotificationPrefs) => {
+  const applyPrefs = (next: PrayerPrefs) => {
     savePrayerPrefs(next)
     onUpdatePrefs(next)
-    if (next.enabled) void syncPushSubscription(next)
   }
 
   const handleZoneChange = (zoneCode: string) => {
@@ -81,7 +72,7 @@ export function PrayerTimesSheet({
     setBusy(true)
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const next: PrayerNotificationPrefs = {
+        const next: PrayerPrefs = {
           ...prefs,
           useGeolocation: true,
           coords: { lat: pos.coords.latitude, lng: pos.coords.longitude },
@@ -95,40 +86,6 @@ export function PrayerTimesSheet({
         setBusy(false)
       },
     )
-  }
-
-  const handleTogglePush = async () => {
-    setBusy(true)
-    setStatusMsg(null)
-    if (!prefs.enabled) {
-      const result = await subscribeToPushNotifications(prefs)
-      if (result.ok) {
-        const next = { ...prefs, enabled: true }
-        savePrayerPrefs(next)
-        onUpdatePrefs(next)
-        setStatusMsg(t.prayerStatusPushOn)
-      } else {
-        setStatusMsg(result.reason ?? t.prayerStatusPushError)
-      }
-    } else {
-      await unsubscribeFromPushNotifications()
-      const next = { ...prefs, enabled: false }
-      savePrayerPrefs(next)
-      onUpdatePrefs(next)
-      setStatusMsg(t.prayerStatusPushOff)
-    }
-    setBusy(false)
-  }
-
-  const handleTogglePrayer = (prayer: NotifiablePrayer) => {
-    const next: PrayerNotificationPrefs = {
-      ...prefs,
-      prayers: {
-        ...prefs.prayers,
-        [prayer]: !prefs.prayers[prayer],
-      },
-    }
-    applyPrefs(next)
   }
 
   return (
@@ -175,8 +132,6 @@ export function PrayerTimesSheet({
           {prayerLabels.map((item) => {
             const timeVal = times ? times[item.key] : null
             const isNext = nextPrayer?.name === item.key
-            const isNotifiable = item.notifiable
-            const prayerEnabled = isNotifiable && prefs.prayers[item.key as NotifiablePrayer]
 
             return (
               <div
@@ -204,71 +159,17 @@ export function PrayerTimesSheet({
                   )}
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <span className="text-sm font-semibold tabular-nums text-stone-900 dark:text-night-ink">
-                    {timeVal ? formatPrayerTime(timeVal) : '--:--'}
-                  </span>
-                  {isNotifiable && prefs.enabled && (
-                    <button
-                      type="button"
-                      onClick={() => handleTogglePrayer(item.key as NotifiablePrayer)}
-                      aria-label={`Toggle ${item.label} notification`}
-                      className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                        prayerEnabled
-                          ? 'text-emerald-700 bg-emerald-100 dark:text-emerald-300 dark:bg-emerald-900/50'
-                          : 'text-stone-400 bg-stone-100 dark:text-night-muted dark:bg-night-card'
-                      }`}
-                    >
-                      {prayerEnabled ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
-                    </button>
-                  )}
-                </div>
+                <span className="text-sm font-semibold tabular-nums text-stone-900 dark:text-night-ink">
+                  {timeVal ? formatPrayerTime(timeVal) : '--:--'}
+                </span>
               </div>
             )
           })}
         </div>
 
-        {/* Push Notification Controls */}
-        <div className="space-y-2.5 pt-1">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-sm font-medium text-stone-900 dark:text-night-ink">
-                {t.prayerPushTitle}
-              </p>
-              <p className="text-xs text-stone-500 dark:text-night-muted">
-                {isPushSupported()
-                  ? t.prayerPushSupported
-                  : t.prayerPushUnsupported}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleTogglePush}
-              disabled={busy || !isPushSupported()}
-              className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
-                prefs.enabled
-                  ? 'bg-emerald-700 text-white hover:bg-emerald-800'
-                  : 'bg-stone-200 dark:bg-night-card text-stone-800 dark:text-night-ink hover:bg-stone-300 dark:hover:bg-night-hover'
-              }`}
-            >
-              {prefs.enabled ? t.prayerPushEnabled : t.prayerPushEnable}
-            </button>
-          </div>
-
-          {prefs.enabled && (
-            <button
-              type="button"
-              onClick={() => void showLocalTestNotification()}
-              className="w-full py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors cursor-pointer"
-            >
-              {t.prayerSendTest}
-            </button>
-          )}
-
-          {statusMsg && (
-            <p className="text-xs text-stone-600 dark:text-night-muted">{statusMsg}</p>
-          )}
-        </div>
+        {statusMsg && (
+          <p className="text-xs text-stone-600 dark:text-night-muted">{statusMsg}</p>
+        )}
       </div>
     </BottomSheet>
   )

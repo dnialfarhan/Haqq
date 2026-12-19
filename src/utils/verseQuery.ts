@@ -80,3 +80,34 @@ export function parseVerseQuery(query: string, surahs: SurahMeta[], limit = 6): 
 
   return { target, surahMatches: surahMatches.slice(0, limit) }
 }
+
+const TOTAL_MUSHAF_PAGES = 604
+
+export interface PageQueryResult {
+  page: number
+  /** True when the user typed a page keyword ("page 50", "hal 50"), not just a bare number. */
+  explicit: boolean
+}
+
+/**
+ * Parse a mushaf page search: "page 50", "p50", "pg 50", "hal 50", "halaman 50",
+ * "ms 50", "muka surat 50", "m/s 50", "صفحة 50", or a bare number 1–604.
+ */
+export function parsePageQuery(query: string): PageQueryResult | null {
+  const q = query.trim().toLowerCase()
+  if (!q) return null
+
+  const keyword = q.match(
+    /^(?:page|pg|p|halaman|hal|muka\s*surat|mukasurat|m\/s|ms|صفحة)\s*[.:#-]?\s*(\d{1,3})$/,
+  )
+  if (keyword) {
+    const page = Number(keyword[1])
+    return page >= 1 && page <= TOTAL_MUSHAF_PAGES ? { page, explicit: true } : null
+  }
+
+  if (/^\d{1,3}$/.test(q)) {
+    const page = Number(q)
+    return page >= 1 && page <= TOTAL_MUSHAF_PAGES ? { page, explicit: false } : null
+  }
+  return null
+}

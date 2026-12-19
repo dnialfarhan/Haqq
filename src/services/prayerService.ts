@@ -8,7 +8,7 @@ import { getZoneByCode } from '../data/malaysiaZones'
 
 export type PrayerName = 'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha'
 
-export type NotifiablePrayer = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha'
+export type DailyPrayer = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha'
 
 export interface DailyPrayerTimes {
   date: string // YYYY-MM-DD
@@ -22,51 +22,36 @@ export interface DailyPrayerTimes {
   isha: Date
 }
 
-export interface PrayerNotificationPrefs {
-  enabled: boolean
+export interface PrayerPrefs {
   zoneCode: string
   useGeolocation: boolean
   coords?: { lat: number; lng: number }
-  prayers: Record<NotifiablePrayer, boolean>
-  reminderMinutes: number // 0 = at azan time, 5/10 = before azan
 }
 
-export const DEFAULT_PRAYER_PREFS: PrayerNotificationPrefs = {
-  enabled: false,
+export const DEFAULT_PRAYER_PREFS: PrayerPrefs = {
   zoneCode: 'WLY01',
   useGeolocation: false,
-  prayers: {
-    fajr: true,
-    dhuhr: true,
-    asr: true,
-    maghrib: true,
-    isha: true,
-  },
-  reminderMinutes: 0,
 }
 
 const PREFS_STORAGE_KEY = 'haqq_prayer_prefs_v1'
 const JAKIM_CACHE_KEY = 'haqq_jakim_cache_v1'
 
-export function loadPrayerPrefs(): PrayerNotificationPrefs {
+export function loadPrayerPrefs(): PrayerPrefs {
   try {
     const raw = localStorage.getItem(PREFS_STORAGE_KEY)
     if (!raw) return DEFAULT_PRAYER_PREFS
-    const parsed = JSON.parse(raw)
+    const parsed = JSON.parse(raw) as Partial<PrayerPrefs>
     return {
-      ...DEFAULT_PRAYER_PREFS,
-      ...parsed,
-      prayers: {
-        ...DEFAULT_PRAYER_PREFS.prayers,
-        ...(parsed.prayers ?? {}),
-      },
+      zoneCode: parsed.zoneCode ?? DEFAULT_PRAYER_PREFS.zoneCode,
+      useGeolocation: parsed.useGeolocation ?? DEFAULT_PRAYER_PREFS.useGeolocation,
+      ...(parsed.coords ? { coords: parsed.coords } : {}),
     }
   } catch {
     return DEFAULT_PRAYER_PREFS
   }
 }
 
-export function savePrayerPrefs(prefs: PrayerNotificationPrefs): void {
+export function savePrayerPrefs(prefs: PrayerPrefs): void {
   try {
     localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs))
   } catch {
@@ -151,7 +136,7 @@ function getCachedJakimDay(zoneCode: string, dateKey: string): DailyPrayerTimes 
 
 export async function getPrayerTimesForDate(
   date: Date,
-  prefs: PrayerNotificationPrefs,
+  prefs: PrayerPrefs,
 ): Promise<DailyPrayerTimes> {
   const dateKey = formatDateKey(date)
   const zone = getZoneByCode(prefs.zoneCode)
@@ -203,8 +188,8 @@ export async function getPrayerTimesForDate(
 export function getNextPrayer(
   times: DailyPrayerTimes,
   now: Date = new Date(),
-): { name: NotifiablePrayer; time: Date } | null {
-  const list: { name: NotifiablePrayer; time: Date }[] = [
+): { name: DailyPrayer; time: Date } | null {
+  const list: { name: DailyPrayer; time: Date }[] = [
     { name: 'fajr', time: times.fajr },
     { name: 'dhuhr', time: times.dhuhr },
     { name: 'asr', time: times.asr },

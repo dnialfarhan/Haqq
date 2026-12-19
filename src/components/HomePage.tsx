@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import {
   type DailyPrayerTimes,
-  type PrayerNotificationPrefs,
+  type PrayerPrefs,
   formatPrayerTime,
   getNextPrayer,
   getPrayerTimesForDate,
@@ -30,14 +30,14 @@ import { fetchVerseByKey } from '../services/qulService'
 import { getZoneByCode } from '../data/malaysiaZones'
 import { getVerseOfDayKey } from '../data/verseOfDay'
 import { getUiStrings } from '../i18n/translations'
-import { parseVerseQuery } from '../utils/verseQuery'
+import { parsePageQuery, parseVerseQuery } from '../utils/verseQuery'
 import type { AyahData, ReadingProgress, RecentReadItem, SurahMeta, UiLang } from '../types/quran'
 import { TOTAL_PAGES } from '../data/mushafPages'
 import { currentStreak, pagesOn } from '../utils/progress'
 
 interface HomePageProps {
   uiLang: UiLang
-  prayerPrefs: PrayerNotificationPrefs
+  prayerPrefs: PrayerPrefs
   surahs: SurahMeta[]
   recent: RecentReadItem[]
   bookmarksCount: number
@@ -45,6 +45,7 @@ interface HomePageProps {
   playingAyahKey: string | null
   onReadQuran: () => void
   onGoToVerse: (surahId: number, ayah?: number) => void
+  onGoToPage: (page: number) => void
   onResumeRecent: (item: RecentReadItem) => void
   onRemoveRecent: (surahId: number) => void
   onPlayAyah: (verseKey: string) => void
@@ -90,6 +91,7 @@ export function HomePage({
   playingAyahKey,
   onReadQuran,
   onGoToVerse,
+  onGoToPage,
   onResumeRecent,
   onRemoveRecent,
   onPlayAyah,
@@ -140,12 +142,25 @@ export function HomePage({
   })
 
   // ── Search ────────────────────────────────────────────────
-  const searchResult = useMemo(() => parseVerseQuery(query, surahs), [query, surahs])
+  const pageQuery = useMemo(() => parsePageQuery(query), [query])
+  const searchResult = useMemo(
+    () => (pageQuery?.explicit ? { target: null, surahMatches: [] } : parseVerseQuery(query, surahs)),
+    [query, surahs, pageQuery],
+  )
   const searchActive = query.trim().length > 0
 
   type SearchOption = { key: string; label: string; onSelect: () => void }
   const searchOptions: SearchOption[] = []
   const { target } = searchResult
+  const pageOption: SearchOption | null = pageQuery
+    ? {
+        key: `page-${pageQuery.page}`,
+        label: t.homeGoToPage(pageQuery.page),
+        onSelect: () => onGoToPage(pageQuery.page),
+      }
+    : null
+  // A typed page keyword, or a number too big to be a surah, goes to the page first
+  if (pageOption && pageQuery && (pageQuery.explicit || pageQuery.page > 114)) searchOptions.push(pageOption)
   if (target && !target.outOfRange) {
     searchOptions.push(
       target.ayah !== undefined
@@ -169,6 +184,7 @@ export function HomePage({
       onSelect: () => onGoToVerse(s.id),
     })
   }
+  if (pageOption && !searchOptions.includes(pageOption)) searchOptions.push(pageOption)
 
   const [lastRead, ...olderRecent] = recent
 
@@ -243,8 +259,13 @@ export function HomePage({
 
       {/* Hero Greeting */}
       <div className="text-center space-y-1.5 pt-2 sm:pt-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700 dark:text-emerald-400">
-          {t.homeGreeting}
+        <p
+          lang="ar"
+          dir="rtl"
+          aria-label={t.homeGreeting}
+          className="font-jawi text-xl font-medium leading-relaxed text-emerald-700 dark:text-emerald-400"
+        >
+          السلام عليكم
         </p>
         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-stone-900 dark:text-night-ink">
           {t.homeTitle}
