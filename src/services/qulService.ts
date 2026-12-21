@@ -114,13 +114,14 @@ export async function fetchMushafPage(pageNumber: number): Promise<MushafPageDat
   const clamped = Math.min(604, Math.max(1, pageNumber))
   const cacheKey = `${CACHE_PREFIX}page_${clamped}`
   const cached = await readCached<MushafPageData>(cacheKey)
-  if (cached && cached.lines && cached.lines.length > 0) {
+  // Pages cached before per-page glyph codes were added are fetched again once.
+  if (cached && cached.lines && cached.lines.length > 0 && cached.lines[0].words[0]?.codeV2) {
     return cached
   }
 
   const url =
     `https://api.quran.com/api/v4/verses/by_page/${clamped}` +
-    `?words=true&word_fields=text_uthmani,line_number` +
+    `?words=true&word_fields=text_uthmani,line_number,code_v2` +
     `&translations=${MALAY_TRANSLATION_ID},${ENGLISH_TRANSLATION_ID}` +
     `&fields=text_uthmani_tajweed,juz_number,page_number&per_page=50`
 
@@ -191,6 +192,7 @@ export async function fetchMushafPage(pageNumber: number): Promise<MushafPageDat
         position: w.position,
         lineNumber: lineNo,
         textUthmani: normalizeHafsChars(w.text_uthmani || w.text || ''),
+        codeV2: typeof w.code_v2 === 'string' && w.code_v2 ? w.code_v2 : undefined,
         tajweedHtml: token,
         isEnd,
         verseKey,

@@ -27,6 +27,24 @@ registerRoute(
   }),
 )
 
+// Per-page Mushaf fonts (QCF v2 plain + v4 tajweed). Each page's font never changes, so
+// keep any page already opened for offline reading.
+registerRoute(
+  /^https:\/\/verses\.quran\.foundation\/fonts\/quran\/hafs\/.*\.woff2$/i,
+  new CacheFirst({
+    cacheName: 'qcf-page-fonts',
+    plugins: [
+      new ExpirationPlugin({
+        maxEntries: 1208,
+        maxAgeSeconds: 60 * 60 * 24 * 365,
+      }),
+      new CacheableResponsePlugin({
+        statuses: [0, 200],
+      }),
+    ],
+  }),
+)
+
 // Google Fonts stylesheets
 registerRoute(
   /^https:\/\/fonts\.googleapis\.com\/.*/i,

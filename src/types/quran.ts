@@ -25,6 +25,8 @@ export interface MushafWord {
   position: number
   lineNumber: number
   textUthmani: string
+  /** Glyph code for this word in the page's QCF V2/V4 font (one character per word). */
+  codeV2?: string
   tajweedHtml?: string
   isEnd: boolean
   verseKey: string

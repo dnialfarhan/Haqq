@@ -14,6 +14,13 @@ import { getWaqafSpansForWords, getWaqafTypeAtWord } from '../data/waqafIbtida'
 import { getUiStrings } from '../i18n/translations'
 import { normalizeHafsChars, normalizeTajweedHtml } from '../utils/tajweed'
 import { AyahEndMarker } from './AyahEndMarker'
+import {
+  loadQcfFont,
+  prefetchNeighbourFonts,
+  qcfDarkPalette,
+  qcfFontFamily,
+  type QcfVariant,
+} from '../utils/qcfFonts'
 
 interface MushafPageViewProps {
   pageData: MushafPageData
@@ -100,6 +107,37 @@ export function MushafPageView({
     el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [playingAyahKey])
 
+  // Per-page Mushaf font (as Quran.com): every word is one glyph and every printed line is the
+  // same width, so lines justify perfectly. The tajweed toggle picks the colour (v4) font.
+  // Falls back to the Unicode text layout if the page has no glyph codes or the font fails.
+  const qcfVariant: QcfVariant = tajweedEnabled ? 'v4' : 'v2'
+  const qcfFamily = qcfFontFamily(pageData.pageNumber, qcfVariant)
+  const hasGlyphs = pageData.lines.length > 0 && pageData.lines.every((l) => l.words.every((w) => w.codeV2))
+  const [fontStatus, setFontStatus] = useState<Record<string, 'ready' | 'failed'>>({})
+  useEffect(() => {
+    if (!hasGlyphs) return
+    let cancelled = false
+    const page = pageData.pageNumber
+    // Give up and use the text layout if the font takes too long (slow or blocked network).
+    const timer = window.setTimeout(() => {
+      if (!cancelled) setFontStatus((m) => (m[qcfFamily] ? m : { ...m, [qcfFamily]: 'failed' }))
+    }, 8000)
+    loadQcfFont(page, qcfVariant).then((ok) => {
+      if (cancelled) return
+      window.clearTimeout(timer)
+      setFontStatus((m) => ({ ...m, [qcfFamily]: ok ? 'ready' : 'failed' }))
+      if (ok) prefetchNeighbourFonts(page, qcfVariant)
+    })
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [hasGlyphs, pageData.pageNumber, qcfVariant, qcfFamily])
+  const glyphStatus: 'loading' | 'ready' | 'failed' = hasGlyphs
+    ? (fontStatus[qcfFamily] as 'ready' | 'failed' | undefined) ?? 'loading'
+    : 'failed'
+  const glyphMode = glyphStatus !== 'failed'
+
   // Size the printed page from the Arabic size setting, then fit its lines.
   //  - At the default setting the page fills the available width (text capped at 32px).
   //  - The setting scales that size: smaller shrinks the page and keeps the printed lines;
@@ -126,7 +164,24 @@ export function MushafPageView({
         parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) +
         parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth)
       const compact = available < 480
-      const col = compact ? 17 : 19.5 // column width in em; Madani lines are ~15–18.5em
+      // Column width in em. Per-page glyph lines are near-constant (~15.6em plain, ~15–17em
+      // tajweed), so the column is this page's widest line: every line fits exactly and all
+      // share one size. Unicode text lines vary ~15–20.5em and are fitted below.
+      let col = compact ? 17 : 19.5
+      const glyphLines = [...root.querySelectorAll<HTMLElement>('.qcf-line')]
+      for (const line of glyphLines) line.style.fontSize = ''
+      if (glyphMode) {
+        const currentPx = parseFloat(getComputedStyle(root).fontSize) || 16
+        let widestEm = 0
+        for (const line of root.querySelectorAll<HTMLElement>('.qcf-line')) {
+          let w = 0
+          for (const item of line.children) {
+            w += item.getBoundingClientRect().width
+          }
+          widestEm = Math.max(widestEm, w / currentPx)
+        }
+        col = Math.max(15.5, widestEm + 0.05)
+      }
       const fitted = (available - chrome) / col
       const fontPx = Math.min(fitted, MAX_BASE_PX) * (arabicSize / DEFAULT_SIZE)
       const reflow = fontPx > fitted * 1.01
@@ -142,6 +197,17 @@ export function MushafPageView({
         line.style.wordSpacing = ''
       }
       if (reflow) return
+
+      // Safety net for glyph lines: shrink any line that still overflows (e.g. measured
+      // before the browser finished swapping in the page font).
+      for (const line of glyphLines) {
+        let w = 0
+        for (const item of line.children) {
+          w += item.getBoundingClientRect().width
+        }
+        const avail = line.clientWidth
+        if (w > avail + 0.5) line.style.fontSize = `${(avail / w).toFixed(4)}em`
+      }
 
       root.classList.add('mushaf-measuring')
       const fits = lines.map((line) => {
@@ -164,11 +230,25 @@ export function MushafPageView({
     }
 
     layout()
-    const ro = new ResizeObserver(layout)
+    // Re-measure when the available width changes, and whenever a word's rendered width
+    // changes: some browsers (notably Safari) apply a newly loaded page font a frame or two
+    // after it reports loaded. Layout is idempotent, so the extra pass settles immediately.
+    let frameId = 0
+    const schedule = () => {
+      cancelAnimationFrame(frameId)
+      frameId = requestAnimationFrame(layout)
+    }
+    const ro = new ResizeObserver(schedule)
     ro.observe(wrap)
-    document.fonts?.ready.then(layout)
-    return () => ro.disconnect()
-  }, [pageData, arabicSize, tajweedEnabled, waqafEnabled, pageTab, showTranslations])
+    for (const word of root.querySelectorAll('.qcf-word')) ro.observe(word, { box: 'border-box' })
+    document.fonts?.ready.then(schedule)
+    document.fonts?.addEventListener?.('loadingdone', schedule)
+    return () => {
+      cancelAnimationFrame(frameId)
+      ro.disconnect()
+      document.fonts?.removeEventListener?.('loadingdone', schedule)
+    }
+  }, [pageData, arabicSize, tajweedEnabled, waqafEnabled, pageTab, showTranslations, glyphMode, glyphStatus])
 
   // Precompute Waqaf spans per verse on this page
   const waqafByVerse = new Map<string, ReturnType<typeof getWaqafSpansForWords>>()
@@ -314,6 +394,66 @@ export function MushafPageView({
       )
     })
 
+  const renderGlyph = (w: MushafWord) => {
+    const isPlayingAyah = playingAyahKey === w.verseKey
+    if (w.isEnd) {
+      const bookmarked = bookmarkedKeys.has(w.verseKey)
+      return (
+        <button
+          key={w.id}
+          type="button"
+          onClick={() => {
+            onPlayAyah(w.verseKey)
+            setPeekVerseKey(w.verseKey)
+          }}
+          title={t.listenAyah(w.verseKey)}
+          aria-label={t.listenAyah(w.verseKey)}
+          className={`qcf-word rounded-md transition-colors ${
+            isPlayingAyah
+              ? 'bg-[#0F5132]/15 dark:bg-jade-fill/30 text-[#0F5132] dark:text-jade'
+              : bookmarked
+                ? 'text-[#0F5132] dark:text-jade'
+                : 'hover:bg-amber-500/15 dark:hover:bg-gold-accent/15'
+          }`}
+        >
+          {w.codeV2}
+        </button>
+      )
+    }
+    const isActiveWord = activeWordKey === `${w.verseKey}:${w.position}`
+    return (
+      <button
+        key={w.id}
+        type="button"
+        onClick={() => onWordClick(w.verseKey, w.position, w.textUthmani)}
+        title={t.wordClickTitle}
+        aria-label={w.textUthmani}
+        className={`qcf-word rounded-sm transition-colors hover:bg-amber-500/15 dark:hover:bg-gold-accent/15 ${
+          isActiveWord
+            ? 'bg-amber-400/30 dark:bg-gold-accent/25'
+            : isPlayingAyah
+              ? 'bg-[#0F5132]/10 dark:bg-jade-fill/22'
+              : ''
+        }`}
+      >
+        {w.codeV2}
+      </button>
+    )
+  }
+
+  // One printed line: words and waqaf groups as flex items spread edge to edge. The glyphs
+  // carry their own spacing, so there are no space characters.
+  const renderGlyphLine = (groupedWords: WaqafGroup[]) =>
+    groupedWords.map((group, gIdx) =>
+      group.type ? (
+        <span key={`g${gIdx}`} className={`qcf-group waqaf-${group.type}`}>
+          {group.items.map(renderGlyph)}
+        </span>
+      ) : (
+        group.items.map(renderGlyph)
+      ),
+    )
+
   const renderSurahBanner = (surah: SurahMeta) => (
     <div className="my-3.5 first:mt-0 text-center py-2.5 px-4 rounded-xl border border-[#0F5132]/20 dark:border-gold-accent/28 bg-[#0F5132]/6 dark:bg-gradient-to-b dark:from-[#1B251F] dark:to-[#151C18]">
       <p className="font-quran text-2xl sm:text-3xl text-stone-900 dark:text-night-ink leading-tight">
@@ -435,9 +575,20 @@ export function MushafPageView({
           <div
             ref={linesRef}
             dir="rtl"
-            className={`mushaf-lines font-quran text-stone-900 dark:text-night-ink ${
-              tajweedEnabled ? 'tajweed-enabled' : ''
+            className={`mushaf-lines text-stone-900 dark:text-night-ink ${
+              glyphMode ? `qcf-lines qcf-${qcfVariant}` : 'font-quran'
+            } ${glyphStatus === 'loading' ? 'qcf-loading' : ''} ${
+              !glyphMode && tajweedEnabled ? 'tajweed-enabled' : ''
             } ${pageData.pageNumber <= 2 ? 'mushaf-centered-page' : ''}`}
+            style={
+              glyphMode
+                ? ({
+                    fontFamily: `'${qcfFamily}'`,
+                    '--qcf-dark-palette': qcfDarkPalette(pageData.pageNumber),
+                  } as React.CSSProperties)
+                : undefined
+            }
+            aria-busy={glyphStatus === 'loading'}
           >
             {pageData.lines.map((line) => {
               const startingSurah = line.surahStartId
@@ -447,11 +598,17 @@ export function MushafPageView({
               return (
                 <div key={line.lineNumber} className="contents">
                   {startingSurah && renderSurahBanner(startingSurah)}
-                  <div
-                    className={`mushaf-line ${pageData.pageNumber <= 2 ? 'mushaf-line-centered' : ''}`}
-                  >
-                    <span>{renderWordGroups(grouped)}</span>{' '}
-                  </div>
+                  {glyphMode ? (
+                    <div className={`qcf-line ${pageData.pageNumber <= 2 ? 'qcf-line-centered' : ''}`}>
+                      {renderGlyphLine(grouped)}
+                    </div>
+                  ) : (
+                    <div
+                      className={`mushaf-line ${pageData.pageNumber <= 2 ? 'mushaf-line-centered' : ''}`}
+                    >
+                      <span>{renderWordGroups(grouped)}</span>{' '}
+                    </div>
+                  )}
                 </div>
               )
             })}

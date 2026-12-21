@@ -352,6 +352,57 @@ input[type="range"].haqq-range::-moz-range-thumb {
   line-height: inherit;
 }
 
+/* Per-page Mushaf font (QCF) lines: each word is one glyph and every line is the same
+   width, so spreading the words edge to edge gives even spacing with no adjustments. */
+.qcf-line {
+  display: flex;
+  justify-content: space-between;
+  white-space: nowrap;
+  line-height: 1.9;
+}
+
+.mushaf-compact .qcf-line {
+  line-height: 1.75;
+}
+
+.qcf-line-centered {
+  justify-content: center;
+}
+
+.qcf-group {
+  display: inline-flex;
+}
+
+.qcf-word {
+  display: inline-block;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background-clip: padding-box;
+  font: inherit;
+  line-height: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* Tajweed (colour) font: use its dark-background palette in dark mode. */
+.dark .qcf-v4 {
+  font-palette: var(--qcf-dark-palette);
+}
+
+/* Hidden only while this page's font downloads (prevents a flash of unrendered glyphs). */
+.qcf-loading {
+  visibility: hidden;
+}
+
+/* Text set larger than the printed lines can fit: wrap the glyphs like a paragraph. */
+.mushaf-reflow .qcf-line,
+.mushaf-reflow .qcf-group {
+  display: inline;
+  white-space: normal;
+  line-height: inherit;
+}
+
 /* Tactile Mushaf Paper Theme */
 .mushaf-paper-card {
   position: relative;
