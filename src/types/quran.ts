@@ -74,6 +74,7 @@ export interface ReaderPreferences {
   selectedQariId: string
   lastSurahId: number
   lastPageNumber: number
+  lastAyahNumber: number
   tajweedEnabled: boolean
   waqafEnabled: boolean
   readingTheme: ReadingTheme

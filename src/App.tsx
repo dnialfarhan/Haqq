@@ -57,7 +57,6 @@ import { AudioDock } from './components/AudioDock'
 import { ReadingSkeleton } from './components/ReadingSkeleton'
 import { ArabicText } from './components/ArabicText'
 import { AyahEndMarker } from './components/AyahEndMarker'
-import { TajweedLegend } from './components/TajweedLegend'
 import { MushafPageView } from './components/MushafPageView'
 import { toArabicIndic } from './utils/tajweed'
 
@@ -74,6 +73,7 @@ export function App() {
   const [selectedQariId, setSelectedQariId] = useState<string>(initialPrefs.selectedQariId)
   const [currentSurahId, setCurrentSurahId] = useState<number>(initialPrefs.lastSurahId)
   const [currentPageNumber, setCurrentPageNumber] = useState<number>(initialPrefs.lastPageNumber)
+  const [lastAyahNumber, setLastAyahNumber] = useState<number>(initialPrefs.lastAyahNumber)
   const [tajweedEnabled, setTajweedEnabled] = useState<boolean>(initialPrefs.tajweedEnabled)
   const [waqafEnabled, setWaqafEnabled] = useState<boolean>(initialPrefs.waqafEnabled)
   const [readingTheme, setReadingTheme] = useState(initialPrefs.readingTheme)
@@ -94,13 +94,17 @@ export function App() {
     [bookmarks],
   )
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
-  const pendingScrollAyahRef = useRef<number | null>(null)
+  const [startInReader] = useState(() => Boolean(window.history.state?.haqqReader))
+  const pendingScrollAyahRef = useRef<number | null>(
+    startInReader && initialPrefs.lastAyahNumber > 1 ? initialPrefs.lastAyahNumber : null,
+  )
+  const [scrollNonce, setScrollNonce] = useState(0)
 
   const [surahSheetOpen, setSurahSheetOpen] = useState(false)
   const [bookmarksSheetOpen, setBookmarksSheetOpen] = useState(false)
   const [settingsSheetOpen, setSettingsSheetOpen] = useState(false)
   const [prayerSheetOpen, setPrayerSheetOpen] = useState(false)
-  const [showHome, setShowHome] = useState(true)
+  const [showHome, setShowHome] = useState(() => !startInReader)
   const [prayerPrefs, setPrayerPrefs] = useState<PrayerNotificationPrefs>(() => loadPrayerPrefs())
   const [tajweedGuideOpen, setTajweedGuideOpen] = useState(false)
 
@@ -147,6 +151,7 @@ export function App() {
       selectedQariId,
       lastSurahId: currentSurahId,
       lastPageNumber: currentPageNumber,
+      lastAyahNumber,
       tajweedEnabled,
       waqafEnabled,
       readingTheme,
@@ -160,6 +165,7 @@ export function App() {
     selectedQariId,
     currentSurahId,
     currentPageNumber,
+    lastAyahNumber,
     tajweedEnabled,
     waqafEnabled,
     readingTheme,
@@ -200,15 +206,6 @@ export function App() {
         setAyahs(data)
         setError(null)
         setLoading(false)
-        if (pendingScrollAyahRef.current !== null) {
-          const targetAyah = pendingScrollAyahRef.current
-          pendingScrollAyahRef.current = null
-          requestAnimationFrame(() => {
-            document
-              .getElementById(`ayah-${targetAyah}`)
-              ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-          })
-        }
       })
       .catch(() => {
         if (cancelled) return
@@ -335,7 +332,7 @@ export function App() {
 
   // Keyboard ArrowLeft / ArrowRight page navigation in Mushaf mode
   useEffect(() => {
-    if (viewMode !== 'mushaf') return
+    if (viewMode !== 'mushaf' || showHome) return
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
@@ -351,7 +348,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [viewMode, currentPageNumber, stopSnippetAudio])
+  }, [viewMode, currentPageNumber, stopSnippetAudio, showHome])
 
   const ensureSnippetAudio = () => {
     if (!snippetAudioRef.current) {
@@ -481,6 +478,7 @@ export function App() {
       setError(null)
       stopAudio()
       setCurrentSurahId(id)
+      setLastAyahNumber(1)
       if (scrollToTop) {
         window.scrollTo({ top: 0, behavior: 'smooth' })
       }
@@ -572,15 +570,44 @@ export function App() {
     setBookmarks((prev) => prev.filter((b) => b.verseKey !== verseKey))
   }
 
+  const requestScrollToAyah = (ayahNumber: number) => {
+    pendingScrollAyahRef.current = ayahNumber
+    setScrollNonce((n) => n + 1)
+  }
+
+  // Leave Home for the reader. A history entry makes the phone/browser Back button return Home.
+  const openReader = () => {
+    if (!showHome) return
+    window.history.pushState({ ...window.history.state, haqqReader: true }, '')
+    window.scrollTo({ top: 0 })
+    setShowHome(false)
+  }
+
+  const goHome = () => {
+    if (window.history.state?.haqqReader) {
+      window.history.back() // popstate handler below shows Home
+    } else {
+      stopAudio()
+      stopSnippetAudio()
+      setShowHome(true)
+    }
+  }
+
+  const handleContinueReading = () => {
+    if (viewMode === 'ayah' && lastAyahNumber > 1) requestScrollToAyah(lastAyahNumber)
+    openReader()
+  }
+
+  const handleBrowseSurahs = () => {
+    openReader()
+    setSurahSheetOpen(true)
+  }
+
   const handleGoToBookmark = (item: BookmarkItem) => {
     setViewMode('ayah')
-    if (item.surahId === currentSurahId) {
-      const el = document.getElementById(`ayah-${item.ayahNumber}`)
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    } else {
-      pendingScrollAyahRef.current = item.ayahNumber
-      loadSurah(item.surahId, false)
-    }
+    if (item.surahId !== currentSurahId) loadSurah(item.surahId, false)
+    requestScrollToAyah(item.ayahNumber)
+    openReader()
   }
 
   const handleCopyAyah = async (ayah: AyahData) => {
@@ -609,15 +636,141 @@ export function App() {
     }
   }
 
+  // Back/forward between Home and the reader
+  useEffect(() => {
+    const onPopState = (e: PopStateEvent) => {
+      const inReader = Boolean(e.state?.haqqReader)
+      if (!inReader) {
+        stopAudio()
+        stopSnippetAudio()
+      }
+      setShowHome(!inReader)
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [stopAudio, stopSnippetAudio])
+
+  // Scroll to a requested ayah once the reader is mounted and the surah is loaded
+  useEffect(() => {
+    if (showHome || viewMode !== 'ayah' || loading || ayahs.length === 0) return
+    const target = pendingScrollAyahRef.current
+    if (target === null) return
+    pendingScrollAyahRef.current = null
+    requestAnimationFrame(() => {
+      document.getElementById(`ayah-${target}`)?.scrollIntoView({ block: 'start' })
+    })
+  }, [showHome, viewMode, loading, ayahs, scrollNonce])
+
+  // Remember the ayah at the top of the screen, for "Continue where you left off"
+  useEffect(() => {
+    if (showHome || viewMode !== 'ayah' || loading || ayahs.length === 0) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .map((e) => Number(e.target.id.replace('ayah-', '')))
+          .filter((n) => Number.isFinite(n))
+        if (visible.length > 0) setLastAyahNumber(Math.min(...visible))
+      },
+      { rootMargin: '-72px 0px -65% 0px' },
+    )
+    document.querySelectorAll('article[id^="ayah-"]').forEach((el) => observer.observe(el))
+    return () => observer.disconnect()
+  }, [showHome, viewMode, loading, ayahs])
+
+  // Keep the screen awake while reading
+  useEffect(() => {
+    if (showHome || !('wakeLock' in navigator)) return
+    let lock: WakeLockSentinel | null = null
+    let cancelled = false
+    const request = async () => {
+      try {
+        const next = await navigator.wakeLock.request('screen')
+        if (cancelled) void next.release()
+        else lock = next
+      } catch {
+        // Denied (e.g. battery saver); reading works fine without it
+      }
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void request()
+    }
+    void request()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', onVisible)
+      lock?.release().catch(() => {})
+    }
+  }, [showHome])
+
+  // Lock-screen / notification controls for surah audio
+  useEffect(() => {
+    if (!('mediaSession' in navigator) || !hasAudioSession) return
+    const session = navigator.mediaSession
+    session.metadata = new MediaMetadata({
+      title: currentSurah?.nameSimple ?? `Surah ${currentSurahId}`,
+      artist: currentQari.name,
+      album: 'Haqq',
+    })
+    session.setActionHandler('play', () => {
+      audioRef.current?.play().then(() => setIsPlaying(true)).catch(() => {})
+    })
+    session.setActionHandler('pause', () => {
+      audioRef.current?.pause()
+      setIsPlaying(false)
+    })
+    session.setActionHandler('seekto', (details) => {
+      if (audioRef.current && details.seekTime != null) {
+        audioRef.current.currentTime = details.seekTime
+        setAudioCurrentTime(details.seekTime)
+      }
+    })
+    return () => {
+      session.setActionHandler('play', null)
+      session.setActionHandler('pause', null)
+      session.setActionHandler('seekto', null)
+    }
+  }, [hasAudioSession, currentSurah, currentSurahId, currentQari])
+
+  useEffect(() => {
+    if ('mediaSession' in navigator && hasAudioSession) {
+      navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused'
+    }
+  }, [isPlaying, hasAudioSession])
+
+  // Spacebar plays/pauses the surah on desktop (reader only, no sheet open, not in a control)
+  const toggleAudioRef = useRef(toggleAudio)
+  useEffect(() => {
+    toggleAudioRef.current = toggleAudio
+  })
+  const anySheetOpen =
+    surahSheetOpen || bookmarksSheetOpen || settingsSheetOpen || prayerSheetOpen || tajweedGuideOpen
+  useEffect(() => {
+    if (showHome || anySheetOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== ' ' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return
+      e.preventDefault()
+      void toggleAudioRef.current()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [showHome, anySheetOpen])
+
+  const hasReadingHistory = !(currentSurahId === 1 && lastAyahNumber === 1 && currentPageNumber === 1)
+
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#1A1D1B] dark:bg-night-canvas dark:text-night-ink">
-      {/* Top Navigation */}
+      {/* Top Navigation (reader only; Home has its own inline controls) */}
+      {!showHome && (
       <header className="sticky top-0 z-20 pt-[env(safe-area-inset-top)] border-b border-stone-200/80 dark:border-night-border/90 bg-[#FAF8F5]/92 dark:bg-night-canvas/90 backdrop-blur-md">
         <div className="max-w-4xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
           {/* Left: Brand + Surah/Page Picker Trigger */}
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <span
-              className="inline-flex shrink-0 items-center justify-center w-8 h-8 rounded-lg bg-[#0F5132] dark:bg-jade-fill text-[#FAF8F5] dark:text-night-ink dark:ring-1 dark:ring-jade/30 text-sm font-semibold tracking-tight select-none"
+              className="hidden sm:inline-flex shrink-0 items-center justify-center w-8 h-8 rounded-lg bg-[#0F5132] dark:bg-jade-fill text-[#FAF8F5] dark:text-night-ink dark:ring-1 dark:ring-jade/30 text-sm font-semibold tracking-tight select-none"
               aria-hidden="true"
             >
               ح
@@ -754,18 +907,16 @@ export function App() {
               {uiLang === 'en' ? 'EN' : 'BM'}
             </button>
 
-            {/* Home Button (when in reader) */}
-            {!showHome && (
-              <button
-                type="button"
-                onClick={() => setShowHome(true)}
-                aria-label={t.homeBtnLabel}
-                title={t.homeBtnLabel}
-                className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200/90 dark:border-night-border dark:bg-night-surface/60 text-stone-600 dark:text-night-body hover:bg-stone-200/50 dark:hover:bg-night-hover transition-colors"
-              >
-                <Home className="w-4 h-4" />
-              </button>
-            )}
+            {/* Home Button */}
+            <button
+              type="button"
+              onClick={goHome}
+              aria-label={t.homeBtnLabel}
+              title={t.homeBtnLabel}
+              className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-stone-200/90 dark:border-night-border dark:bg-night-surface/60 text-stone-600 dark:text-night-body hover:bg-stone-200/50 dark:hover:bg-night-hover transition-colors"
+            >
+              <Home className="w-4 h-4" />
+            </button>
 
             {/* Prayer Times & Azan Button */}
             <button
@@ -802,16 +953,28 @@ export function App() {
           </div>
         </div>
       </header>
+      )}
 
       {showHome ? (
-        <main className="flex-1 w-full pb-16">
+        <main className="flex-1 w-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
           <HomePage
             uiLang={uiLang}
+            darkMode={darkMode}
             prayerPrefs={prayerPrefs}
-            lastSurahName={currentSurah?.nameSimple}
+            viewMode={viewMode}
+            lastSurah={currentSurah}
+            lastSurahId={currentSurahId}
+            lastAyahNumber={lastAyahNumber}
             lastPageNumber={currentPageNumber}
-            onReadQuran={() => setShowHome(false)}
+            hasReadingHistory={hasReadingHistory}
+            bookmarks={bookmarks}
+            onToggleDarkMode={() => setDarkMode((d) => !d)}
+            onToggleUiLang={() => setUiLang((l) => (l === 'en' ? 'ms' : 'en'))}
+            onContinueReading={handleContinueReading}
+            onBrowseSurahs={handleBrowseSurahs}
             onOpenPrayerTimes={() => setPrayerSheetOpen(true)}
+            onGoToBookmark={handleGoToBookmark}
+            onOpenBookmarks={() => setBookmarksSheetOpen(true)}
           />
         </main>
       ) : (
@@ -891,8 +1054,7 @@ export function App() {
           <ReadingSkeleton />
         ) : viewMode === 'mushaf' ? (
           mushafPage ? (
-            <>
-              <MushafPageView
+            <MushafPageView
                 pageData={mushafPage}
                 surahs={surahs}
                 arabicSize={arabicSize}
@@ -914,13 +1076,6 @@ export function App() {
                   handleSelectPage(p)
                 }}
               />
-              <TajweedLegend
-                tajweedEnabled={tajweedEnabled}
-                waqafEnabled={waqafEnabled}
-                uiLang={uiLang}
-                onOpenGuide={() => setTajweedGuideOpen(true)}
-              />
-            </>
           ) : (
             <div className="py-16 text-center">
               <p className="text-sm text-stone-600 dark:text-night-muted">{t.emptyPage}</p>
@@ -1065,13 +1220,6 @@ export function App() {
                 )
               })}
             </div>
-
-            <TajweedLegend
-              tajweedEnabled={tajweedEnabled}
-              waqafEnabled={waqafEnabled}
-              uiLang={uiLang}
-              onOpenGuide={() => setTajweedGuideOpen(true)}
-            />
           </div>
         )}
 
@@ -1124,7 +1272,7 @@ export function App() {
       )}
 
       {/* Word / Single-Ayah Recitation Helper Pill */}
-      {(activeWord || playingAyahKey) && (
+      {!showHome && (activeWord || playingAyahKey) && (
         <div
           role="region"
           aria-label={t.wordHelperRegionAria}
@@ -1201,6 +1349,7 @@ export function App() {
       )}
 
       {/* Thumb-First Mobile Dock + Desktop Floating Audio Player */}
+      {!showHome && (
       <AudioDock
         isPlaying={isPlaying}
         audioLoading={audioLoading}
@@ -1217,6 +1366,7 @@ export function App() {
         onChangeViewMode={handleChangeViewMode}
         onOpenSettings={() => setSettingsSheetOpen(true)}
       />
+      )}
 
       {/* Bottom Sheets / Dialogs */}
       <SurahSheet

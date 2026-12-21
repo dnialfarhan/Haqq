@@ -90,16 +90,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.mushaf-flow-text {
-  font-size: var(--mushaf-fs-mobile, 26px);
-}
-
-@media (min-width: 768px) {
-  .mushaf-flow-text {
-    font-size: var(--mushaf-fs-desktop, 26px);
-  }
-}
-
 /* Custom range slider for audio scrubber & font size */
 input[type="range"].haqq-range {
   -webkit-appearance: none;
@@ -317,13 +307,49 @@ input[type="range"].haqq-range::-moz-range-thumb {
   color: #4EBA87;
 }
 
-/* Mushaf 15-Line Container-Query Scaling */
-.mushaf-page-frame {
-  container-type: inline-size;
+/*
+ * Printed Madani line layout. Each line is one row justified edge to edge, so the extra
+ * space is spread evenly over that line's word gaps, as in a printed mushaf. Font size and
+ * page width are set by MushafPageView from the Arabic size setting; lines too wide get
+ * tighter gaps, then a smaller font.
+ */
+.mushaf-line {
+  line-height: 2.2;
+  white-space: nowrap;
+  text-align: justify;
+  text-align-last: justify;
 }
 
-.mushaf-line-text {
-  font-size: clamp(14px, 3.65cqi, 26px);
+/* Phones: denser lines, like Quran.com mobile. */
+.mushaf-compact .mushaf-line {
+  line-height: 2;
+}
+
+/* Briefly applied while measuring each line's natural (unjustified) width. */
+.mushaf-measuring .mushaf-line {
+  text-align: start;
+  text-align-last: auto;
+}
+
+.mushaf-line-centered {
+  text-align: center;
+  text-align-last: center;
+}
+
+/* Text set larger than the printed lines can fit: reflow them as one wrapping paragraph. */
+.mushaf-reflow {
+  text-align: start;
+  line-height: 2.3;
+}
+
+.mushaf-reflow.mushaf-centered-page {
+  text-align: center;
+}
+
+.mushaf-reflow .mushaf-line {
+  display: inline;
+  white-space: normal;
+  line-height: inherit;
 }
 
 /* Tactile Mushaf Paper Theme */

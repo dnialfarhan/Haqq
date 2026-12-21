@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, type ReactNode } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Bookmark, Volume2, Play, Pause, X } from 'lucide-react'
 import {
   BISMILLAH_TEXT,
@@ -100,6 +100,76 @@ export function MushafPageView({
     el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [playingAyahKey])
 
+  // Size the printed page from the Arabic size setting, then fit its lines.
+  //  - At the default setting the page fills the available width (text capped at 32px).
+  //  - The setting scales that size: smaller shrinks the page and keeps the printed lines;
+  //    bigger grows the page card, and once a printed line can no longer fit the screen
+  //    (soon on phones) the lines reflow as a wrapping paragraph instead.
+  //  - In line mode, a line wider than the column first has its word gaps tightened (up to
+  //    MAX_SQUEEZE em each, as Quran.com does on mobile); only then is its font scaled down.
+  const pageWrapRef = useRef<HTMLDivElement>(null)
+  const linesRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const wrap = pageWrapRef.current
+    const root = linesRef.current
+    const frame = root?.closest('section')
+    if (!wrap || !root || !frame) return
+    const DEFAULT_SIZE = 30 // the settings default; maps to the fitted page size
+    const MAX_BASE_PX = 32
+    const MAX_SQUEEZE = 0.15 // em; this font's space is ~0.22em wide
+
+    const layout = () => {
+      const available = wrap.clientWidth
+      if (available === 0) return
+      const cs = getComputedStyle(frame)
+      const chrome =
+        parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) +
+        parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth)
+      const compact = available < 480
+      const col = compact ? 17 : 19.5 // column width in em; Madani lines are ~15–18.5em
+      const fitted = (available - chrome) / col
+      const fontPx = Math.min(fitted, MAX_BASE_PX) * (arabicSize / DEFAULT_SIZE)
+      const reflow = fontPx > fitted * 1.01
+
+      root.style.fontSize = `${fontPx.toFixed(2)}px`
+      root.classList.toggle('mushaf-compact', compact)
+      root.classList.toggle('mushaf-reflow', reflow)
+      frame.style.maxWidth = reflow ? '' : `${Math.ceil(fontPx * col + chrome)}px`
+
+      const lines = [...root.querySelectorAll<HTMLElement>('.mushaf-line')]
+      for (const line of lines) {
+        line.style.fontSize = ''
+        line.style.wordSpacing = ''
+      }
+      if (reflow) return
+
+      root.classList.add('mushaf-measuring')
+      const fits = lines.map((line) => {
+        const natural = (line.firstElementChild as HTMLElement | null)?.getBoundingClientRect().width ?? 0
+        const avail = line.clientWidth * 0.99
+        if (natural <= avail) return null
+        const gaps = (line.firstElementChild?.textContent?.match(/ /g) ?? []).length
+        const excessEm = (natural - avail) / fontPx
+        const squeeze = gaps > 0 ? Math.min(MAX_SQUEEZE, excessEm / gaps) : 0
+        const remaining = natural - squeeze * gaps * fontPx
+        return { squeeze, scale: remaining > avail ? avail / remaining : 1 }
+      })
+      root.classList.remove('mushaf-measuring')
+      lines.forEach((line, i) => {
+        const f = fits[i]
+        if (!f) return
+        if (f.squeeze > 0) line.style.wordSpacing = `${(-f.squeeze / f.scale).toFixed(3)}em`
+        if (f.scale < 1) line.style.fontSize = `${f.scale.toFixed(3)}em`
+      })
+    }
+
+    layout()
+    const ro = new ResizeObserver(layout)
+    ro.observe(wrap)
+    document.fonts?.ready.then(layout)
+    return () => ro.disconnect()
+  }, [pageData, arabicSize, tajweedEnabled, waqafEnabled, pageTab, showTranslations])
+
   // Precompute Waqaf spans per verse on this page
   const waqafByVerse = new Map<string, ReturnType<typeof getWaqafSpansForWords>>()
   if (waqafEnabled) {
@@ -109,20 +179,6 @@ export function MushafPageView({
     }
   }
 
-  // Group lines into continuous Surah sections for mobile (< md)
-  const flowingSections: { surahStartId?: number; words: MushafWord[] }[] = []
-  for (const line of pageData.lines) {
-    if (line.surahStartId) {
-      flowingSections.push({ surahStartId: line.surahStartId, words: [...line.words] })
-    } else {
-      const last = flowingSections[flowingSections.length - 1]
-      if (last) {
-        last.words.push(...line.words)
-      } else {
-        flowingSections.push({ words: [...line.words] })
-      }
-    }
-  }
 
   const peekVerse = peekVerseKey
     ? pageData.verses.find((v) => v.verseKey === peekVerseKey) ?? null
@@ -342,7 +398,7 @@ export function MushafPageView({
             onClick={() => onChangePage(pageData.pageNumber - 1)}
             aria-label={t.prevPageAria}
             title={t.prevPageAria}
-            className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-stone-200/90 dark:border-night-border bg-white/70 dark:bg-night-surface text-stone-700 dark:text-night-body disabled:opacity-35 hover:bg-stone-100 dark:hover:bg-night-hover transition-colors"
+            className="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-xl border border-stone-200/90 dark:border-night-border bg-white/70 dark:bg-night-surface text-stone-700 dark:text-night-body disabled:opacity-35 hover:bg-stone-100 dark:hover:bg-night-hover transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -352,7 +408,7 @@ export function MushafPageView({
             onClick={() => onChangePage(pageData.pageNumber + 1)}
             aria-label={t.nextPageAria}
             title={t.nextPageAria}
-            className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-stone-200/90 dark:border-night-border bg-white/70 dark:bg-night-surface text-stone-700 dark:text-night-body disabled:opacity-35 hover:bg-stone-100 dark:hover:bg-night-hover transition-colors"
+            className="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-xl border border-stone-200/90 dark:border-night-border bg-white/70 dark:bg-night-surface text-stone-700 dark:text-night-body disabled:opacity-35 hover:bg-stone-100 dark:hover:bg-night-hover transition-colors"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -360,44 +416,42 @@ export function MushafPageView({
       </div>
 
       {/* Centered Mushaf Book-Page or Page Translations */}
-      <div className="max-w-2xl mx-auto">
+      <div
+        ref={pageWrapRef}
+        className={`mx-auto ${pageTab === 'ayah' || !showTranslations ? 'max-w-5xl' : 'max-w-2xl'}`}
+      >
         {pageTab === 'ayah' || !showTranslations ? (
           <section
             aria-label={`Mushaf ${t.pageLabel(pageData.pageNumber)}`}
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
-            className={`mushaf-page-frame rounded-2xl px-4 py-5 sm:px-7 sm:py-7 ${
+            className={`mushaf-page-frame mx-auto rounded-2xl px-3 py-5 sm:px-7 sm:py-7 ${
               readingTheme === 'mushaf'
                 ? 'mushaf-paper-card mushaf-inner-frame md:p-8'
                 : 'border border-stone-200/90 dark:border-night-border ring-1 ring-inset ring-stone-200/40 dark:ring-white/[0.03] bg-[#FFFDF8] dark:bg-night-surface shadow-[0_2px_16px_rgba(0,0,0,0.03)] dark:shadow-[0_6px_28px_rgba(0,0,0,0.38)]'
             }`}
           >
-          {/* Unified Flowing Mushaf Page (respects arabicSize slider & natural Quran.com spacing) */}
+          {/* The printed Madani 15-line layout, each line justified edge to edge; sized in the layout effect above. */}
           <div
+            ref={linesRef}
             dir="rtl"
-            className={`space-y-5 ${tajweedEnabled ? 'tajweed-enabled' : ''}`}
+            className={`mushaf-lines font-quran text-stone-900 dark:text-night-ink ${
+              tajweedEnabled ? 'tajweed-enabled' : ''
+            } ${pageData.pageNumber <= 2 ? 'mushaf-centered-page' : ''}`}
           >
-            {flowingSections.map((sec, sIdx) => {
-              const startingSurah = sec.surahStartId
-                ? surahs.find((s) => s.id === sec.surahStartId)
+            {pageData.lines.map((line) => {
+              const startingSurah = line.surahStartId
+                ? surahs.find((s) => s.id === line.surahStartId)
                 : undefined
-              const grouped = groupWordsByWaqaf(sec.words, waqafEnabled, waqafByVerse)
-              const isFatihah = pageData.pageNumber === 1
-
+              const grouped = groupWordsByWaqaf(line.words, waqafEnabled, waqafByVerse)
               return (
-                <div key={sIdx}>
+                <div key={line.lineNumber} className="contents">
                   {startingSurah && renderSurahBanner(startingSurah)}
-                  <p
-                    style={{
-                      fontSize: `clamp(${Math.max(20, Math.round(arabicSize * 0.82))}px, 4.5vw, ${arabicSize}px)`,
-                      wordSpacing: '0.04em',
-                    }}
-                    className={`font-quran leading-[2.35] text-stone-900 dark:text-night-ink ${
-                      isFatihah ? 'text-center' : 'text-right sm:text-justify'
-                    }`}
+                  <div
+                    className={`mushaf-line ${pageData.pageNumber <= 2 ? 'mushaf-line-centered' : ''}`}
                   >
-                    {renderWordGroups(grouped)}
-                  </p>
+                    <span>{renderWordGroups(grouped)}</span>{' '}
+                  </div>
                 </div>
               )
             })}

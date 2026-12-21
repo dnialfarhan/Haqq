@@ -17,6 +17,7 @@ export function loadPreferences(): ReaderPreferences {
     selectedQariId: QARIS[0].id,
     lastSurahId: 1,
     lastPageNumber: 1,
+    lastAyahNumber: 1,
     tajweedEnabled: true,
     waqafEnabled: true,
     readingTheme: 'vanilla',
@@ -49,6 +50,10 @@ export function loadPreferences(): ReaderPreferences {
         typeof parsed.lastPageNumber === 'number' && parsed.lastPageNumber >= 1 && parsed.lastPageNumber <= 604
           ? parsed.lastPageNumber
           : defaults.lastPageNumber,
+      lastAyahNumber:
+        typeof parsed.lastAyahNumber === 'number' && parsed.lastAyahNumber >= 1 && parsed.lastAyahNumber <= 286
+          ? parsed.lastAyahNumber
+          : defaults.lastAyahNumber,
       tajweedEnabled:
         typeof parsed.tajweedEnabled === 'boolean'
           ? parsed.tajweedEnabled
